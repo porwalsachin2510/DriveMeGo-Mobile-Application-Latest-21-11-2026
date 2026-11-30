@@ -7,7 +7,7 @@ import { AppHeader } from "../../src/components/AppHeader";
 import { LiveMap } from "../../src/components/LiveMap";
 import { Badge, Button, Card, EmptyState, Loading } from "../../src/components/ui";
 import { bookingService } from "../../src/services";
-import { activeLegDriverId, activeLegLabel, bookingFrom, isTripActive } from "../../src/utils/commuterBooking";
+import { activeLegDriverId, activeLegLabel, activeLegRouteLabel, bookingFrom, isTripActive } from "../../src/utils/commuterBooking";
 import { colors, type } from "../../src/theme";
 
 const POLL_MS = 5000;
@@ -63,7 +63,7 @@ export default function TrackBooking() {
           <Text style={type.h2}>Live Driver Tracking</Text>
           <Badge label={active ? "Live" : "Not Live"} tone={active ? "success" : "muted"} />
         </View>
-        {activeLegLabel(b) ? <Text style={[type.small, { marginTop: 4 }]}>Tracking: {activeLegLabel(b)}</Text> : null}
+        <Text style={[type.small, { marginTop: 4 }]}>Tracking: {activeLegRouteLabel(b, !!onReturn)}</Text>
         <View style={styles.status}>
           <View style={[styles.dot, { backgroundColor: point && active ? colors.success : colors.muted }]} />
           <Text style={[type.body, { flex: 1 }]}>{statusText}</Text>

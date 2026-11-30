@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../src/components/Screen";
@@ -52,10 +52,16 @@ function TripCard({ trip, onPress }) {
   const meta = bookingStatusMeta(status);
   const accent = status === "COMPLETED" ? colors.success : status === "CANCELLED" ? colors.muted : colors.info;
   const toneBg = status === "COMPLETED" ? colors.successSoft : status === "CANCELLED" ? "#EEF2F7" : colors.infoSoft;
-  const time = trip.pickupTime || trip.startTime || "--";
+  const time = trip.pickupTime || trip.scheduledStartTime || trip.startTime || "--";
 
   return (
-    <View style={[styles.card, shadow]}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${trip.pickupLocation || "Pickup"} to ${trip.dropoffLocation || "Dropoff"}, ${parts.day} ${parts.date} ${parts.month}`}
+      style={({ pressed }) => [styles.card, shadow, pressed && { opacity: 0.9 }]}
+    >
       <View style={styles.cardTop}>
         <View style={[styles.dateBlock, { backgroundColor: toneBg }]}>
           <Text style={[styles.dateDay, { color: accent }]}>{parts.day}</Text>
@@ -87,7 +93,7 @@ function TripCard({ trip, onPress }) {
         <View style={styles.sep} />
         <Info icon="wallet-outline" label="Trip Fare" value={formatMoney(trip.paymentAmount || 0, trip.currency || "AED")} />
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -174,7 +180,7 @@ export default function TravelHistoryScreen() {
             <TripCard
               key={String(t._id)}
               trip={t}
-              onPress={() => t.bookingId && router.push(`/booking-details/${String(t.bookingId?._id || t.bookingId)}`)}
+              onPress={t.bookingId ? () => router.push(`/booking-details/${String(t.bookingId?._id || t.bookingId)}`) : undefined}
             />
           ))}
         </View>

@@ -10,9 +10,11 @@ import { notificationService } from "../services";
 import { initials } from "../utils/format";
 import { API_URL } from "../config/env";
 
-export const resolveImage = (value) => {
-  if (!value) return null;
-  if (/^https?:\/\//i.test(value)) return value;
+export const resolveImage = (input) => {
+  // Backends return images either as a plain string or as { url } / { secure_url } objects.
+  const value = typeof input === "string" ? input : input?.url || input?.secure_url || input?.uri || input?.path || null;
+  if (!value || typeof value !== "string") return null;
+  if (/^(https?:|data:|file:)/i.test(value)) return value;
   return `${API_URL}${value.startsWith("/") ? "" : "/"}${value}`;
 };
 

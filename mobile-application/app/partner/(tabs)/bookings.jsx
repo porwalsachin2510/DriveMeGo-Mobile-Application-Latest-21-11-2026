@@ -26,6 +26,33 @@ const bucket = (s) => {
   return "cancelled";
 };
 
+// The "all" endpoint returns raw Mongo documents while "history" returns pre-formatted rows.
+// Map both into one shape so the card renders the same details the web My Bookings tab shows.
+const normalizeBooking = (b) => {
+  const passenger = b.passengerId && typeof b.passengerId === "object" ? b.passengerId : null;
+  const route = b.routeId && typeof b.routeId === "object" ? b.routeId : null;
+  const rawStatus = b.bookingStatus || b.status || "";
+  const isRoundTrip = String(b.bookingType || "").toUpperCase() === "ROUND_TRIP";
+  return {
+    _id: b._id,
+    shortId: b.bookingId || String(b._id || "").slice(-8).toUpperCase(),
+    passengerName: b.passengerName || passenger?.fullName || "Passenger",
+    passengerPhone: b.passengerPhone || passenger?.whatsappNumber || "",
+    pickup: b.pickup || b.pickupLocation || route?.fromLocation || "N/A",
+    dropoff: b.dropoff || b.dropoffLocation || route?.toLocation || "N/A",
+    status: String(rawStatus).toUpperCase(),
+    date: b.travelDate || b.passStartDate || b.date || b.bookingDate || b.createdAt,
+    time: b.outboundTripTime || b.travelTime || b.time || "",
+    numberOfSeats: b.numberOfSeats || 1,
+    isMonthlyPass: !!b.isMonthlyPass,
+    isRoundTrip,
+    amount: b.paymentAmount ?? b.amount ?? b.totalAmount ?? 0,
+    currency: b.currency || "AED",
+    paymentMethod: b.paymentMethod || "",
+    driverName: b.outboundDriverName || b.driverName || b.assignedDriverId?.fullName || (b.isSelfDriver ? "Self-Driving" : ""),
+  };
+};
+
 export default function PartnerBookings() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("all");
@@ -39,7 +66,8 @@ export default function PartnerBookings() {
 
   const rows = useMemo(() => {
     const d = q.data?.data || q.data || {};
-    return d.allBookings || d.bookings || [];
+    const list = d.allBookings || d.bookings || (Array.isArray(d) ? d : []);
+    return list.map(normalizeBooking);
   }, [q.data]);
 
   const counts = useMemo(() => {
@@ -96,18 +124,29 @@ export default function PartnerBookings() {
           return (
             <Card key={b._id} style={styles.card}>
               <View style={styles.rowBetween}>
-                <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>
-                  {b.passengerName}
-                </Text>
+                <View style={styles.idPill}>
+                  <Text style={styles.idText}>#{b.shortId}</Text>
+                </View>
                 <Badge label={meta.label} tone={meta.tone} />
               </View>
-              <Text style={[type.body, { fontWeight: "600", marginTop: 6 }]} numberOfLines={1}>
+              <Text style={type.h3} numberOfLines={1}>
+                {b.passengerName}
+              </Text>
+              <Text style={[type.body, { fontWeight: "600" }]} numberOfLines={2}>
                 {b.pickup} {"\u2192"} {b.dropoff}
               </Text>
-              <View style={[styles.rowBetween, { marginTop: 8 }]}>
+              <View style={styles.meta}>
+                <Meta icon="calendar-outline" label="Travel date" value={b.date ? formatDateTime(b.date) : "--"} />
+                <Meta icon="time-outline" label="Pickup" value={b.time || "--"} />
+              </View>
+              <View style={styles.meta}>
+                <Meta icon="person-outline" label="Driver" value={b.driverName || "Not assigned"} />
+                <Meta icon="people-outline" label="Seats" value={`${b.numberOfSeats} seat${Number(b.numberOfSeats) === 1 ? "" : "s"}`} />
+              </View>
+              <View style={styles.rowBetween}>
                 <Text style={type.small} numberOfLines={1}>
-                  {formatDateTime(b.date)} {"\u00B7"} {b.numberOfSeats} seat{Number(b.numberOfSeats) === 1 ? "" : "s"}
-                  {b.isMonthlyPass ? " \u00B7 Pass" : ""}
+                  {b.isMonthlyPass ? "Monthly Pass" : b.isRoundTrip ? "Round Trip" : "One Way"}
+                  {b.paymentMethod ? ` \u00B7 ${b.paymentMethod}` : ""}
                 </Text>
                 <Text style={{ fontWeight: "800", color: colors.tealDark }}>{formatMoney(b.amount, b.currency)}</Text>
               </View>

@@ -8,10 +8,10 @@ export function MenuSheet({ visible, onClose, items, title = "Menu", subtitle = 
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
-  const go = (href) => {
+  const go = (item) => {
     onClose();
     // Let the modal finish dismissing first; pushing while it closes is dropped on iOS.
-    setTimeout(() => router.push(href), 250);
+    setTimeout(() => (item.onPress ? item.onPress() : router.push(item.href)), 250);
   };
 
   return (
@@ -35,14 +35,15 @@ export function MenuSheet({ visible, onClose, items, title = "Menu", subtitle = 
           {items.map((item, i) => (
             <Pressable
               key={item.title}
-              onPress={() => go(item.href)}
+              onPress={() => go(item)}
+              accessibilityRole="button"
               style={({ pressed }) => [styles.row, i < items.length - 1 && styles.rowBorder, pressed && { opacity: 0.7 }]}
             >
-              <View style={styles.rowIcon}>
-                <Ionicons name={item.icon} size={24} color={colors.navy} />
+              <View style={[styles.rowIcon, item.danger && { backgroundColor: colors.dangerSoft }]}>
+                <Ionicons name={item.icon} size={24} color={item.danger ? colors.danger : colors.navy} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={type.h3}>{item.title}</Text>
+                <Text style={[type.h3, item.danger && { color: colors.danger }]}>{item.title}</Text>
                 {item.subtitle ? <Text style={type.small}>{item.subtitle}</Text> : null}
               </View>
               <Ionicons name="chevron-forward" size={20} color={colors.navySoft} />
