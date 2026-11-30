@@ -43,6 +43,8 @@ export const bookingService = {
   details: (bookingId) => api.get(`/b2c-bookings/booking/${bookingId}`).then(unwrap),
   cancellationPreview: (bookingId) => api.get(`/bookings/${bookingId}/cancellation-preview`).then(unwrap),
   dailyTrips: (bookingId) => api.get(`/bookings/${bookingId}/daily-trips`).then(unwrap),
+  driverLocation: (driverId, bookingId) =>
+    api.get(`/driver/location/${driverId}`, { params: { bookingId } }).then(unwrap),
   cancel: (bookingId, cancellationReason) =>
     api.put(`/bookings/${bookingId}/cancel`, { cancellationReason }).then(unwrap),
   userPasses: (userId) => api.get(`/monthly-pass/user/${userId}`).then(unwrap),
