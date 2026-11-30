@@ -1,4 +1,9 @@
+import { Alert } from "react-native";
+import { useRouter } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { MenuSheet } from "./MenuSheet";
+import { useAuth } from "../context/AuthContext";
+import { useLocationSharing } from "../context/LocationContext";
 
 const ITEMS = [
   { icon: "calendar-outline", title: "Schedules", href: "/partner/schedules" },
@@ -18,6 +23,32 @@ const ITEMS = [
   { icon: "mail-outline", title: "Contact Us", href: "/page/contact-us" },
 ];
 
+export function usePartnerLogout() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const { logout } = useAuth();
+  const { stop } = useLocationSharing();
+
+  return () =>
+    Alert.alert("Log out", "Are you sure you want to log out?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Log out",
+        style: "destructive",
+        onPress: async () => {
+          try {
+            stop?.();
+          } catch {}
+          await logout();
+          qc.clear();
+          router.replace("/(auth)/login");
+        },
+      },
+    ]);
+}
+
 export function PartnerMoreSheet({ visible, onClose }) {
-  return <MenuSheet visible={visible} onClose={onClose} items={ITEMS} />;
+  const confirmLogout = usePartnerLogout();
+  const items = [...ITEMS, { icon: "log-out-outline", title: "Log out", danger: true, onPress: confirmLogout }];
+  return <MenuSheet visible={visible} onClose={onClose} items={items} />;
 }

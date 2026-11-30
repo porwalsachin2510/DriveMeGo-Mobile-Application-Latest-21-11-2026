@@ -95,10 +95,33 @@ export const getPassengerTravelHistory = async (req, res) => {
         const total = await B2CPartnerTrip.countDocuments(tripQuery);
 
         // Transform trips to travel history format with booking info
+        const sameStop = (a, b) =>
+            String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+
         const history = trips.map(trip => {
             const booking = bookingTripMap.get(trip._id.toString());
+            const isReturnLeg = trip.direction === "return";
+            const legPickup = isReturnLeg
+                ? (booking?.returnPickupLocation || booking?.dropoffLocation || trip.fromLocation)
+                : (booking?.pickupLocation || trip.fromLocation);
+            const legDropoff = isReturnLeg
+                ? (booking?.returnDropoffLocation || booking?.pickupLocation || trip.toLocation)
+                : (booking?.dropoffLocation || trip.toLocation);
+            const passengerEntry = (trip.passengers || []).find(
+                (p) => p.bookingId && booking?._id && p.bookingId.toString() === booking._id.toString()
+            );
+            const pickupStop = (trip.stopPoints || []).find(
+                (s) => sameStop(s.location, passengerEntry?.pickupPoint) || sameStop(s.location, legPickup)
+            );
+            const pickupTime =
+                pickupStop?.scheduledTime ||
+                (isReturnLeg ? booking?.returnTripTime : booking?.outboundTripTime || booking?.travelTime) ||
+                trip.startTime ||
+                null;
 
             return {
+                pickupTime,
+                direction: trip.direction || "outbound",
                 _id: trip._id,
                 tripId: trip._id,
                 bookingId: booking?._id,
@@ -106,8 +129,8 @@ export const getPassengerTravelHistory = async (req, res) => {
                 scheduledStartTime: trip.startTime,
                 actualStartTime: trip.actualStartTime,
                 completedAt: trip.completedAt,
-                pickupLocation: booking?.pickupLocation || trip.fromLocation,
-                dropoffLocation: booking?.dropoffLocation || trip.toLocation,
+                pickupLocation: legPickup,
+                dropoffLocation: legDropoff,
                 fromLocation: trip.fromLocation,
                 toLocation: trip.toLocation,
                 vehicleType: trip.vehicleId?.vehicleType || trip.vehicleId?.model || 'N/A',
@@ -150,6 +173,7 @@ export const getPassengerTravelHistory = async (req, res) => {
             _id: booking._id,
             bookingId: booking._id,
             tripDate: booking.travelDate || booking.createdAt,
+            pickupTime: booking.outboundTripTime || booking.travelTime || null,
             pickupLocation: booking.pickupLocation,
             dropoffLocation: booking.dropoffLocation,
             driverName: booking.driverName || booking.assignedDriverId?.fullName || 'N/A',

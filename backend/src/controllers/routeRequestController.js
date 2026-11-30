@@ -28,23 +28,70 @@ const resolveRequestCountry = (passenger, pickupLocation, dropoffLocation) => {
     );
 };
 
+// Normalize "10:15 am", "10:15AM", "22:15", "08:05" to canonical "h:mm AM/PM".
+const normalizePreferredTime = (raw) => {
+    if (!raw) return null;
+    const value = String(raw).trim().toUpperCase().replace(/\s+/g, " ");
+    const match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s?(AM|PM)?$/);
+    if (!match) return null;
+    let hours = parseInt(match[1], 10);
+    const minutes = parseInt(match[2], 10);
+    let period = match[3];
+    if (minutes > 59) return null;
+    if (period) {
+        if (hours < 1 || hours > 12) return null;
+    } else {
+        if (hours > 23) return null;
+        period = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12 || 12;
+    }
+    return `${hours}:${String(minutes).padStart(2, "0")} ${period}`;
+};
+
+const DAY_CODES = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+const REQUEST_TYPES = ["MONTHLY", "WEEKLY", "ONE_TIME"];
+
 // Create new route request
 export const createRouteRequest = async (req, res) => {
     try {
-        console.log("[v0] createRouteRequest called");
-        console.log("[v0] Request body:", req.body);
-        console.log("[v0] User ID:", req.userId);
         const {
-            pickupLocation,
-            dropoffLocation,
-            preferredTime,
-            requestType,
-            travelDays,
+            pickupLocation: rawPickup,
+            dropoffLocation: rawDropoff,
+            preferredTime: rawPreferredTime,
+            requestType: rawRequestType,
+            travelDays: rawTravelDays,
             expectedStartDate,
             coordinates,
             pickupCoordinates,
             dropoffCoordinates
         } = req.body;
+
+        const pickupLocation = typeof rawPickup === "string" ? rawPickup.trim() : "";
+        const dropoffLocation = typeof rawDropoff === "string" ? rawDropoff.trim() : "";
+        const preferredTime = normalizePreferredTime(rawPreferredTime);
+        const requestType = String(rawRequestType || "").trim().toUpperCase().replace(/[\s-]+/g, "_");
+        const travelDays = Array.isArray(rawTravelDays)
+            ? [...new Set(rawTravelDays.map((d) => String(d).trim().toUpperCase().slice(0, 3)).filter((d) => DAY_CODES.includes(d)))]
+            : null;
+
+        if (rawPreferredTime && !preferredTime) {
+            return res.status(400).json({
+                success: false,
+                message: "Please choose a valid preferred time (e.g. 8:30 AM)"
+            });
+        }
+        if (rawRequestType && !REQUEST_TYPES.includes(requestType)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid request type"
+            });
+        }
+        if (expectedStartDate && Number.isNaN(new Date(expectedStartDate).getTime())) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid expected start date"
+            });
+        }
 
         const passengerId = req.userId;
 
@@ -122,7 +169,7 @@ export const createRouteRequest = async (req, res) => {
             dropoffLocation,
             preferredTime,
             requestType,
-            travelDays: travelDays || ["MON", "TUE", "WED", "THU", "FRI"],
+            travelDays: travelDays?.length ? travelDays : ["MON", "TUE", "WED", "THU", "FRI"],
             expectedStartDate: new Date(expectedStartDate),
             coordinates: finalCoordinates,
             similarRequests: similarRequests.map(req => req._id),
@@ -705,9 +752,9 @@ export const showInterestInRoute = async (req, res) => {
             country: requestCountry,
             pickupLocation,
             dropoffLocation,
-            preferredTime: preferredTime || "8:00 AM",
+            preferredTime: normalizePreferredTime(preferredTime) || "8:00 AM",
             requestType: requestType || "MONTHLY",
-            travelDays: travelDays || ["MON", "TUE", "WED", "THU", "FRI"],
+            travelDays: travelDays?.length ? travelDays : ["MON", "TUE", "WED", "THU", "FRI"],
             expectedStartDate: start,
             similarRequests: similarRequests.map((r) => r._id),
             demandCount: similarRequests.length + 1,

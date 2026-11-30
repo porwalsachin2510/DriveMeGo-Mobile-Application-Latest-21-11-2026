@@ -36,7 +36,12 @@ const routeRequestSchema = new mongoose.Schema({
     preferredTime: {
         type: String,
         required: true,
-        enum: ["6:00 AM", "7:00 AM", "8:00 AM", "9:00 AM", "5:00 PM", "6:00 PM", "7:00 PM"]
+        trim: true,
+        // Any 12-hour clock time (web sends fixed slots, mobile sends picker values like "10:15 AM").
+        validate: {
+            validator: (value) => /^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/.test(value),
+            message: (props) => `${props.value} is not a valid time (expected format h:mm AM/PM)`
+        }
     },
     requestType: {
         type: String,

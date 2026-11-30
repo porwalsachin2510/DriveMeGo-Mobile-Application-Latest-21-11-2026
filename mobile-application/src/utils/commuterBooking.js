@@ -94,6 +94,19 @@ export const activeLegLabel = (b) => {
   return onReturn ? "Return leg (To → From)" : "Outbound leg (From → To)";
 };
 
+export const isOnReturnLeg = (b) => (activeLegLabel(b) || "").startsWith("Return");
+
+// Human readable "Outbound leg: Al Barsha → Media City" using the booking's real stops.
+export const activeLegRouteLabel = (b, forceReturn) => {
+  if (!b) return null;
+  const onReturn = forceReturn ?? isOnReturnLeg(b);
+  const from = onReturn ? b.returnPickupLocation || b.dropoffLocation : b.pickupLocation;
+  const to = onReturn ? b.returnDropoffLocation || b.pickupLocation : b.dropoffLocation;
+  const route = `${from || "-"} → ${to || "-"}`;
+  if (!isRoundTrip(b)) return route;
+  return `${onReturn ? "Return leg" : "Outbound leg"}: ${route}`;
+};
+
 export const legStatusMeta = (s) => {
   switch (String(s || "SCHEDULED").toUpperCase().replace(/\s+/g, "_")) {
     case "IN_PROGRESS":
