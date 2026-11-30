@@ -7,6 +7,7 @@ import { RouteCard } from "../../../src/components/RouteCard";
 import { Button, Chip, EmptyState, Loading } from "../../../src/components/ui";
 import { ROUTE_FILTERS, filterRoutes, useRoutes } from "../../../src/hooks/useRoutes";
 import { routeStore } from "../../../src/lib/routeStore";
+import { findTimeWindow, routeMatchesTimeWindow } from "../../../src/utils/timeWindows";
 import { colors, radius, shadow, type } from "../../../src/theme";
 
 const SORTS = [
@@ -40,6 +41,7 @@ export default function Routes() {
   const params = useLocalSearchParams();
   const pickup = String(params.pickup || "");
   const dropoff = String(params.dropoff || "");
+  const timeKey = findTimeWindow(String(params.time || "any")).key;
   const days = useMemo(() => {
     try {
       return params.days ? JSON.parse(String(params.days)) : undefined;
@@ -56,8 +58,12 @@ export default function Routes() {
 
   const searched = !!(pickup || dropoff);
   const routes = useMemo(
-    () => sortRoutes(filterRoutes(data?.routes || [], filter, query), sort),
-    [data, filter, query, sort],
+    () =>
+      sortRoutes(
+        filterRoutes(data?.routes || [], filter, query).filter((r) => routeMatchesTimeWindow(r, timeKey)),
+        sort,
+      ),
+    [data, filter, query, sort, timeKey],
   );
   const country = data?.routes?.[0]?.pricing?.currency === "KWD" ? "Kuwait" : "UAE";
 
@@ -91,8 +97,9 @@ export default function Routes() {
           <Ionicons name="navigate-outline" size={16} color={colors.tealDark} />
           <Text style={[type.small, { flex: 1, color: colors.navySoft }]} numberOfLines={1}>
             {[pickup || "Any pickup", dropoff || "Any drop"].join("  →  ")}
+            {timeKey !== "any" ? `  ·  ${findTimeWindow(timeKey).label}` : ""}
           </Text>
-          <Pressable onPress={() => router.setParams({ pickup: "", dropoff: "", days: "" })} hitSlop={8} accessibilityLabel="Clear search">
+          <Pressable onPress={() => router.setParams({ pickup: "", dropoff: "", days: "", time: "" })} hitSlop={8} accessibilityLabel="Clear search">
             <Ionicons name="close-circle" size={18} color={colors.subtle} />
           </Pressable>
         </View>
