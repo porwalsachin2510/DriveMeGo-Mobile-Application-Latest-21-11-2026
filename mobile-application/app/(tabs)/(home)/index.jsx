@@ -9,6 +9,7 @@ import { AppHeader } from "../../../src/components/AppHeader";
 import { FeaturedRouteCard } from "../../../src/components/FeaturedRouteCard";
 import { Button, Chip, EmptyState, Loading } from "../../../src/components/ui";
 import { useRoutes } from "../../../src/hooks/useRoutes";
+import { CampaignBanner } from "../../../src/components/CampaignBanner";
 import { useAuth } from "../../../src/context/AuthContext";
 import { routeStore } from "../../../src/lib/routeStore";
 import { WEEK_DAYS } from "../../../src/utils/format";
@@ -170,6 +171,19 @@ export default function Home() {
           <EmptyState icon="bus-outline" title="No routes available yet" message="Check back soon — new verified routes are added regularly." />
         </View>
       )}
+
+      <CampaignBanner placement="sidebar" />
+
+      <View style={styles.ctaBand}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.ctaTitle}>Can&apos;t find your route?</Text>
+          <Text style={styles.ctaSub}>Tell us where you travel and we&apos;ll match you with a verified provider.</Text>
+        </View>
+        <Button title="Request a route" small onPress={() => router.push("/request-route")} />
+      </View>
+
+      <CampaignBanner placement="footer" />
+      <CampaignBanner placement="popup" />
 
       <View style={styles.footerBanner}>
         <Image source={require("../../../assets/images/city-footer.png")} style={styles.footerImg} contentFit="cover" contentPosition="right" />
@@ -351,6 +365,9 @@ const styles = StyleSheet.create({
   viewAll: { flexDirection: "row", alignItems: "center", gap: 2 },
   viewAllText: { fontSize: 12.5, fontWeight: "700", color: colors.tealDark },
   carousel: { paddingHorizontal: 16, paddingBottom: 6, gap: 12 },
+  ctaBand: { flexDirection: "row", alignItems: "center", gap: 12, marginHorizontal: 20, marginTop: 16, padding: 16, borderRadius: radius.xl, backgroundColor: "#fff", ...shadow },
+  ctaTitle: { fontSize: 15.5, fontWeight: "800", color: colors.navy },
+  ctaSub: { fontSize: 12.5, color: colors.muted, marginTop: 2 },
   footerBanner: { height: 120, marginTop: 16, overflow: "hidden", justifyContent: "center" },
   footerImg: { position: "absolute", top: 0, bottom: 0, right: 0, width: "72%" },
   footerText: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 20 },

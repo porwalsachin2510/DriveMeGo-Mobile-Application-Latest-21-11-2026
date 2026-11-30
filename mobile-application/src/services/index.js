@@ -88,6 +88,12 @@ export const travelHistoryService = {
   rate: (travelId, payload) => api.post(`/travel-history/rate/${travelId}`, payload).then(unwrap),
 };
 
+export const campaignService = {
+  list: (placement) => api.get("/admin/ads/public/campaigns", { params: placement ? { placement } : {} }).then(unwrap),
+  trackView: (id) => api.post(`/admin/ads/public/campaigns/${id}/view`).then(unwrap),
+  trackClick: (id) => api.post(`/admin/ads/public/campaigns/${id}/click`).then(unwrap),
+};
+
 export const routeRequestService = {
   mostRequested: (params) => api.get("/route-requests/most-requested", { params }).then(unwrap),
   showInterest: (payload) => api.post("/route-requests/show-interest", payload).then(unwrap),

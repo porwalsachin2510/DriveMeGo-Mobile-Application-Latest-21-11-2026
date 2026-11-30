@@ -161,7 +161,7 @@ export default function Routes() {
               }
               action={
                 searched ? (
-                  <Button title="Request This Route" icon="add-circle-outline" onPress={() => router.push("/route-requests")} />
+                  <Button title="Request This Route" icon="add-circle-outline" onPress={() => router.push({ pathname: "/request-route", params: { pickup, dropoff } })} />
                 ) : null
               }
             />

@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Screen } from "../src/components/Screen";
 import { AppHeader } from "../src/components/AppHeader";
 import { PageHero } from "../src/components/PageHero";
@@ -86,6 +87,76 @@ function RequestCard({ req }) {
   );
 }
 
+function PopularRoutes({ onChanged }) {
+  const qc = useQueryClient();
+  const [message, setMessage] = useState("");
+  const { data, isLoading } = useQuery({
+    queryKey: ["most-requested"],
+    queryFn: () => routeRequestService.mostRequested({ limit: 12 }),
+  });
+  const routes = Array.isArray(data?.data?.routes) ? data.data.routes : [];
+
+  const interest = useMutation({
+    mutationFn: (r) =>
+      routeRequestService.showInterest({
+        pickupLocation: r.pickupLocation,
+        dropoffLocation: r.dropoffLocation,
+        preferredTime: r.preferredTime,
+        requestType: r.requestType,
+        travelDays: r.travelDays,
+      }),
+    onSuccess: (res) => {
+      setMessage(res?.message || "Your interest has been recorded.");
+      qc.invalidateQueries({ queryKey: ["most-requested"] });
+      onChanged?.();
+    },
+    onError: (e) => setMessage(e?.response?.data?.message || "Could not record your interest."),
+  });
+
+  if (isLoading || routes.length === 0) return null;
+
+  return (
+    <View style={{ marginTop: 24, gap: 12 }}>
+      <Text style={styles.sectionTitle}>Popular route requests</Text>
+      <Text style={styles.date}>Join other commuters asking for these routes. More demand helps providers launch them sooner.</Text>
+      {message ? <Text style={styles.notice} accessibilityRole="alert">{message}</Text> : null}
+      {routes.map((r) => {
+        const key = `${r.pickupLocation}-${r.dropoffLocation}`;
+        const busy = interest.isPending && interest.variables === r;
+        return (
+          <Card key={key} style={{ padding: 14 }}>
+            <View style={styles.cardHead}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.route} numberOfLines={2}>
+                  {r.pickupLocation}
+                  <Text style={{ color: colors.teal }}> {"\u2192"} </Text>
+                  {r.dropoffLocation}
+                </Text>
+                <Text style={styles.date}>
+                  {r.demandCount} {r.demandCount === 1 ? "commuter" : "commuters"} interested · {r.preferredTime}
+                </Text>
+              </View>
+              {r.launched ? <Badge label="Launched" tone="success" /> : null}
+            </View>
+            {r.launched ? null : (
+              <Button
+                title={r.alreadyRequested ? "Already requested" : "I'm interested"}
+                icon={r.alreadyRequested ? "checkmark-circle-outline" : "hand-left-outline"}
+                variant={r.alreadyRequested ? "soft" : "primary"}
+                small
+                disabled={r.alreadyRequested}
+                loading={busy}
+                onPress={() => interest.mutate(r)}
+                style={{ marginTop: 12 }}
+              />
+            )}
+          </Card>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function RouteRequestsScreen() {
   const router = useRouter();
   const [items, setItems] = useState([]);
@@ -125,6 +196,8 @@ export default function RouteRequestsScreen() {
     <Screen header={<AppHeader onBack={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/more"))} />} refreshing={refreshing} onRefresh={() => load(true)} decor>
       <PageHero eyebrow="Route Requests" title="My Route Requests" subtitle="View and manage your route requests easily." icon="navigate-outline" />
 
+      <Button title="New Route Request" icon="add-circle-outline" onPress={() => router.push("/request-route")} style={{ marginBottom: 14 }} />
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs} style={{ marginHorizontal: -20 }}>
         {TABS.map((t) => (
           <Chip key={t.key} label={`${t.label} (${counts[t.key]})`} active={tab === t.key} onPress={() => setTab(t.key)} />
@@ -149,6 +222,8 @@ export default function RouteRequestsScreen() {
           ))}
         </View>
       )}
+
+      <PopularRoutes onChanged={() => load(true)} />
     </Screen>
   );
 }
@@ -158,6 +233,8 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   route: { fontSize: 15.5, fontWeight: "800", color: colors.navy },
   date: { fontSize: 12.5, color: colors.muted, marginTop: 3 },
+  sectionTitle: { fontSize: 17, fontWeight: "800", color: colors.navy },
+  notice: { fontSize: 13, color: colors.tealDark || colors.teal, fontWeight: "600" },
   grid: { marginTop: 12, padding: 12, gap: 12, borderRadius: radius.lg, backgroundColor: colors.tealTint },
   detail: { flexDirection: "row", alignItems: "center", gap: 10 },
   detailLabel: { fontSize: 10.5, color: colors.muted, textTransform: "uppercase" },
