@@ -1703,6 +1703,7 @@ export const completeDriverTrip = async (req, res) => {
 
         // Notify passengers
         await notifyPassengersOfStatusChange(trip, 'Completed');
+        await broadcastTripEnded(trip);
 
         res.status(200).json({
             success: true,
@@ -2570,6 +2571,7 @@ export const completePartnerTrip = async (req, res) => {
 
         // Notify passengers
         await notifyPassengersOfStatusChange(trip, 'Completed');
+        await broadcastTripEnded(trip);
 
         res.status(200).json({
             success: true,
@@ -2593,6 +2595,32 @@ export const completePartnerTrip = async (req, res) => {
 };
 
 // Update B2C Driver Location - Updates trip location and broadcasts to passengers
+const isTripRunning = (status) => ['In Progress', 'IN_PROGRESS', 'STARTED'].includes(status);
+
+// Tells every commuter tracking this trip (web + mobile) that live sharing has ended.
+const broadcastTripEnded = async (trip) => {
+    try {
+        const bookings = await B2CPassengerBooking.find({
+            $or: [
+                { monthlyTrips: trip._id },
+                { routeId: trip.routeId, bookingStatus: { $in: ['CONFIRMED', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'] } }
+            ]
+        }).select('_id');
+        const payload = {
+            tripId: trip._id.toString(),
+            status: 'COMPLETED',
+            completedAt: trip.actualEndTime || new Date().toISOString()
+        };
+        for (const booking of bookings) {
+            const bookingId = booking._id.toString();
+            sendBookingUpdate(bookingId, 'trip-completed', { ...payload, bookingId });
+            sendBookingUpdate(bookingId, 'stop-location-sharing', { ...payload, bookingId });
+        }
+    } catch (err) {
+        console.error("Error broadcasting trip completion:", err);
+    }
+};
+
 export const updateB2CDriverLocation = async (req, res) => {
     try {
         const userId = req.userId;
@@ -2654,7 +2682,30 @@ export const updateB2CDriverLocation = async (req, res) => {
             }
         }
 
-        console.log("[v0] Found trip:", trip ? trip._id : "none", "status:", trip?.status);
+        if (trip && tripId) {
+            const ownerIds = [String(driverId), String(userId)];
+            const ownsTrip =
+                (trip.driverId && ownerIds.includes(String(trip.driverId))) ||
+                (trip.b2cPartnerId && String(trip.b2cPartnerId) === String(userId));
+            if (!ownsTrip) {
+                return res.status(403).json({
+                    success: false,
+                    tripActive: false,
+                    message: "You are not assigned to this trip"
+                });
+            }
+        }
+
+        // Live location is only shared while the trip is running. Once it is completed
+        // (from web or mobile) the client receives tripActive:false and stops sharing.
+        if (!trip || !isTripRunning(trip.status)) {
+            return res.status(200).json({
+                success: true,
+                tripActive: false,
+                message: trip ? `Trip is ${trip.status}; location not shared` : "No active trip",
+                data: { tripId: trip?._id || null, status: trip?.status || null, tripActive: false }
+            });
+        }
 
         if (trip) {
             // Update the trip's currentLocation with parsed values
@@ -2733,8 +2784,10 @@ export const updateB2CDriverLocation = async (req, res) => {
 
         res.status(200).json({
             success: true,
+            tripActive: true,
             message: "Location updated successfully",
             data: {
+                tripActive: true,
                 tripId: trip?._id,
                 location: { latitude: lat, longitude: lng, address },
                 lastUpdated: new Date(),

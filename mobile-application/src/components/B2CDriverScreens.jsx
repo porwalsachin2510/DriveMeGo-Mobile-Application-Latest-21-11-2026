@@ -155,9 +155,9 @@ export function B2CDailyTripsScreen() {
   const startMutation = useMutation({
     mutationFn: (t) => b2cDriverService.startTrip(t._id),
     onMutate: (t) => setBusyId(t._id),
-    onSuccess: async () => {
+    onSuccess: async (_d, t) => {
+      await startSharing(t._id);
       await refresh();
-      if (!sharing) await startSharing();
     },
     onError: (e) => Alert.alert("Could not start trip", e?.response?.data?.message || "Please try again."),
     onSettled: () => setBusyId(null),
@@ -167,8 +167,10 @@ export function B2CDailyTripsScreen() {
     mutationFn: (t) => b2cDriverService.completeTrip(t._id),
     onMutate: (t) => setBusyId(t._id),
     onSuccess: async (_d, t) => {
+      const other = trips.find((x) => x._id !== t._id && statusOf(x) === "IN_PROGRESS");
+      if (other) await startSharing(other._id);
+      else await stopSharing();
       await refresh();
-      if (!trips.some((x) => x._id !== t._id && statusOf(x) === "IN_PROGRESS")) stopSharing();
     },
     onError: (e) => Alert.alert("Could not complete trip", e?.response?.data?.message || "Please try again."),
     onSettled: () => setBusyId(null),

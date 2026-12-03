@@ -7,6 +7,7 @@ import { PartnerHeader, SegTabs } from "../../../src/components/partner";
 import { Badge, Button, Card, EmptyState, Loading } from "../../../src/components/ui";
 import { dailyTripService } from "../../../src/services/partner";
 import { getErrorMessage } from "../../../src/api/client";
+import { useLocationSharing } from "../../../src/context/LocationContext";
 import { dayParts } from "../../../src/utils/format";
 import { colors, radius, type } from "../../../src/theme";
 
@@ -30,9 +31,18 @@ export default function PartnerTrips() {
   const todayTrips = todayQ.data?.data?.trips || todayQ.data?.trips || [];
   const count = (st) => todayTrips.filter((t) => st.includes(norm(t.status))).length;
 
+  const { start: startSharing, stop: stopSharing, activeTripId } = useLocationSharing();
+
   const act = useMutation({
     mutationFn: ({ id, kind }) => (kind === "start" ? dailyTripService.start(id) : dailyTripService.complete(id)),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["partner"] }),
+    onSuccess: async (_data, { id, kind }) => {
+      if (kind === "start") {
+        await startSharing(id);
+      } else if (!activeTripId || activeTripId === id) {
+        await stopSharing();
+      }
+      qc.invalidateQueries({ queryKey: ["partner"] });
+    },
     onError: (e) => Alert.alert("Action failed", getErrorMessage(e)),
   });
 
