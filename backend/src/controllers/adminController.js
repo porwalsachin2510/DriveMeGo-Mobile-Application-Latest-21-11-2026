@@ -5803,6 +5803,16 @@ export const getB2CPartnerEarnings = async (req, res) => {
         const completedStatuses = ['COMPLETED', 'ACCEPTED', 'IN_PROGRESS'];
         const partnerMatch = { $or: [{ b2cPartnerId: partnerObjId }, { partnerId: partnerObjId }], bookingStatus: { $in: completedStatuses } };
 
+        // The selected period scopes the headline totals and the transaction history.
+        const periodStartByKey = {
+            daily: todayStart,
+            weekly: weekStart,
+            monthly: new Date(now.getFullYear(), now.getMonth(), 1),
+            yearly: new Date(now.getFullYear(), 0, 1),
+        };
+        const periodStart = periodStartByKey[period] || periodStartByKey.monthly;
+        const periodMatch = { ...partnerMatch, createdAt: { $gte: periodStart } };
+
         // Reusable aggregation that returns gross (total payment received), admin commission, and net earnings.
         // - gross   = paymentAmount (full amount the commuter paid)
         // - commission = adminCommissionAmount (admin's cut). Falls back to (paymentAmount - driverEarnings) when missing.
@@ -5836,7 +5846,7 @@ export const getB2CPartnerEarnings = async (req, res) => {
         // Get earnings breakdown from B2CPassengerBooking for each time window
         const [totalResult, todayResult, thisWeekResult, lastWeekResult] = await Promise.all([
             B2CPassengerBooking.aggregate([
-                { $match: partnerMatch },
+                { $match: periodMatch },
                 { $group: breakdownGroup }
             ]),
             B2CPassengerBooking.aggregate([
@@ -5880,7 +5890,7 @@ export const getB2CPartnerEarnings = async (req, res) => {
 
         // Get transaction history grouped by date from B2CPassengerBooking
         const transactionHistory = await B2CPassengerBooking.aggregate([
-            { $match: partnerMatch },
+            { $match: periodMatch },
             { $sort: { createdAt: -1 } },
             {
                 $group: {
