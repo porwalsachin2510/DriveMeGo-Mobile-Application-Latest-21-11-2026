@@ -199,7 +199,7 @@ function FindRouteCard({ route, onBook, onSave, saving }) {
       <View style={styles.details}>
         <Cell icon="location" label="From" value={route.startPoint} />
         <Cell icon="location" label="To" value={route.endPoint} />
-        <Cell icon="calendar-outline" label="Start Date" value={route.startDate ? formatDateNumeric(route.startDate) : "-"} />
+        <Cell icon="calendar-outline" label="Start Date" value={route.routeStartDate || route.startDate ? formatDateNumeric(route.routeStartDate || route.startDate) : "-"} />
       </View>
 
       {open ? (

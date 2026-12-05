@@ -15,19 +15,17 @@ const norm = (s) => String(s || "").toUpperCase().replace(/\s+/g, "_");
 const statusTone = (s) => ({ SCHEDULED: "info", IN_PROGRESS: "warning", STARTED: "warning", COMPLETED: "success", CANCELLED: "danger" }[norm(s)] || "muted");
 const statusLabel = (s) => ({ SCHEDULED: "Scheduled", IN_PROGRESS: "In Progress", STARTED: "In Progress", COMPLETED: "Completed", CANCELLED: "Cancelled" }[norm(s)] || s || "Scheduled");
 
-const fetchers = {
-  today: dailyTripService.today,
-  upcoming: dailyTripService.upcoming,
-  all: dailyTripService.selfDriverTrips,
-};
+// Same endpoint as the web Daily Trips page: it returns passengerCount and the
+// passenger list built from accepted bookings.
+const fetchTrips = (filter) => () => dailyTripService.selfDriverTrips(filter);
 
 export default function PartnerTrips() {
   const qc = useQueryClient();
   const [tab, setTab] = useState("today");
-  const q = useQuery({ queryKey: ["partner", "trips", tab], queryFn: fetchers[tab] });
+  const q = useQuery({ queryKey: ["partner", "trips", tab], queryFn: fetchTrips(tab) });
   const trips = q.data?.data?.trips || q.data?.trips || [];
 
-  const todayQ = useQuery({ queryKey: ["partner", "trips", "today"], queryFn: dailyTripService.today });
+  const todayQ = useQuery({ queryKey: ["partner", "trips", "today"], queryFn: fetchTrips("today") });
   const todayTrips = todayQ.data?.data?.trips || todayQ.data?.trips || [];
   const count = (st) => todayTrips.filter((t) => st.includes(norm(t.status))).length;
 
@@ -76,7 +74,8 @@ export default function PartnerTrips() {
           const dp = dayParts(t.tripDate);
           const from = t.fromLocation || t.routeId?.fromLocation;
           const to = t.toLocation || t.routeId?.toLocation;
-          const passengers = t.totalPassengers ?? t.bookedSeats ?? 0;
+          const passengers = t.passengerCount ?? t.passengers?.length ?? t.bookedSeats ?? 0;
+          const busy = act.isPending && act.variables?.id === t._id;
           return (
             <Card key={t._id} style={styles.card}>
               <View style={styles.row}>
@@ -100,9 +99,23 @@ export default function PartnerTrips() {
               </View>
 
               {st === "SCHEDULED" ? (
-                <Button title="Start trip" icon="play" small loading={act.isPending} onPress={() => act.mutate({ id: t._id, kind: "start" })} />
+                <Button
+                  title="Start trip"
+                  icon="play"
+                  small
+                  loading={busy}
+                  disabled={act.isPending && !busy}
+                  onPress={() => act.mutate({ id: t._id, kind: "start" })}
+                />
               ) : st === "IN_PROGRESS" || st === "STARTED" ? (
-                <Button title="Complete Trip" icon="checkmark" small loading={act.isPending} onPress={() => act.mutate({ id: t._id, kind: "complete" })} />
+                <Button
+                  title="Complete Trip"
+                  icon="checkmark"
+                  small
+                  loading={busy}
+                  disabled={act.isPending && !busy}
+                  onPress={() => act.mutate({ id: t._id, kind: "complete" })}
+                />
               ) : null}
             </Card>
           );

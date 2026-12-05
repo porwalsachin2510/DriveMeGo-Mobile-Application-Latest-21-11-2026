@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
 import Payment from "../models/Payment.js";
 import Contract from "../models/Contract.js";
 import Wallet from "../models/Wallet.js";
@@ -7650,39 +7651,17 @@ export const changeCommuterPassword = async (req, res) => {
             });
         }
 
-        // Hash new password
-        const bcrypt = require('bcryptjs');
-        const saltRounds = 12;
-        const hashedNewPassword = await bcrypt.hash(newPassword, saltRounds);
+        if (await user.comparePassword(newPassword)) {
+            return res.status(400).json({
+                success: false,
+                message: "New password must be different from the current password"
+            });
+        }
 
-        // Update user password in database
-        const updatedUser = await User.findByIdAndUpdate(
-            userId,
-            {
-                password: hashedNewPassword,
-                passwordChangedAt: new Date(),
-                lastPasswordChange: new Date()
-            },
-            { new: true, runValidators: true }
-        ).select('-password');
-
-        // Log password change in transaction history
-        await Transaction.create({
-            userId: userId,
-            type: "PASSWORD_CHANGE",
-            category: "USER_SECURITY",
-            status: "CHANGED",
-            createdAt: new Date(),
-            metadata: {
-                changedBy: userId,
-                previousPasswordHash: user.password,
-                passwordChangedAt: new Date(),
-                changeMethod: "USER_INITIATED",
-                ipAddress: req.ip || req.connection.remoteAddress
-            }
-        });
-
-        console.log(`[v0] Password changed successfully for user ${userId}`);
+        // updateOne bypasses the pre-save hook, so hash here. It also avoids
+        // re-validating unrelated legacy fields on older user documents.
+        const hashedNewPassword = await bcrypt.hash(newPassword, 12);
+        await User.updateOne({ _id: userId }, { $set: { password: hashedNewPassword } });
 
         res.status(200).json({
             success: true,
@@ -7692,27 +7671,7 @@ export const changeCommuterPassword = async (req, res) => {
         });
 
     } catch (error) {
-        console.error("[v0] Error changing password:", error);
-
-        // Log failed password change attempt
-        try {
-            await Transaction.create({
-                userId: req.userId,
-                type: "PASSWORD_CHANGE_FAILED",
-                category: "USER_SECURITY",
-                status: "FAILED",
-                createdAt: new Date(),
-                metadata: {
-                    error: error.message,
-                    attemptedAt: new Date(),
-                    ipAddress: req.ip || req.connection.remoteAddress,
-                    changeMethod: "USER_INITIATED"
-                }
-            });
-        } catch (logError) {
-            console.error("[v0] Failed to log password change error:", logError);
-        }
-
+        console.error("Error changing commuter password:", error);
         res.status(500).json({
             success: false,
             message: "Error changing password",
