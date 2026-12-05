@@ -12,12 +12,48 @@ import { colors, radius, type } from "../../../src/theme";
 
 const dayLabel = (d) => String(d).slice(0, 3).replace(/^./, (c) => c.toUpperCase()).toLowerCase().replace(/^./, (c) => c.toUpperCase());
 
+// Mirrors the web route card: collect every vehicle/driver serving the route
+// (onward and return legs of every trip time), falling back to route-level fields.
+const assignmentFor = (route, schedules) => {
+  const vehicles = new Set();
+  const drivers = new Set();
+  for (const sch of schedules) {
+    for (const tt of sch.tripTimes || []) {
+      const isRound = tt.tripType === "Round Trip";
+      [
+        tt.effectiveVehicle?.model || tt.tripVehicleInfo?.model || sch.assignedVehicle?.model,
+        isRound ? tt.effectiveReturnVehicle?.model || tt.returnVehicleInfo?.model : null,
+      ].forEach((v) => v && vehicles.add(v));
+      [
+        tt.effectiveDriver?.name || tt.tripDriverInfo?.name || sch.driverInfo?.name,
+        isRound ? tt.effectiveReturnDriver?.name || tt.returnDriverInfo?.name : null,
+      ].forEach((d) => d && drivers.add(d));
+    }
+  }
+  return {
+    vehicle: vehicles.size ? [...vehicles].join(", ") : route.assignedVehicle?.model || "Not assigned",
+    driver: drivers.size
+      ? [...drivers].join(", ")
+      : route.driverInfo?.name || route.assignedDriver?.name || (route.isSelfDriver ? "Self" : "Not assigned"),
+  };
+};
+
 export default function PartnerRoutes() {
   const router = useRouter();
   const qc = useQueryClient();
   const [filter, setFilter] = useState("all");
   const q = useQuery({ queryKey: ["partner", "routes"], queryFn: partnerService.routes });
   const routes = q.data?.routes || [];
+  const schedulesQ = useQuery({ queryKey: ["partner", "schedules", "all"], queryFn: () => partnerService.schedules() });
+  const schedulesByRoute = useMemo(() => {
+    const map = {};
+    for (const s of schedulesQ.data?.schedules || []) {
+      const rid = String(s.routeId?._id || s.routeId || "");
+      if (!rid) continue;
+      (map[rid] ||= []).push(s);
+    }
+    return map;
+  }, [schedulesQ.data]);
 
   const isActive = (r) => r.isActive !== false && String(r.status || "Active").toLowerCase() === "active";
   const active = routes.filter(isActive).length;
@@ -80,6 +116,8 @@ export default function PartnerRoutes() {
           const p = r.pricing || {};
           const cur = p.currency || "AED";
           const days = (r.availableDays || []).map(dayLabel);
+          const routeSchedules = schedulesByRoute[String(r._id)] || [];
+          const { vehicle, driver } = assignmentFor(r, routeSchedules);
           return (
             <Card key={r._id} style={styles.card}>
               <View style={styles.head}>
@@ -109,8 +147,8 @@ export default function PartnerRoutes() {
                 </View>
               </View>
               <View style={styles.grid}>
-                <InfoCell icon="car-outline" label="Vehicle" value={r.effectiveVehicle?.model || "Not assigned"} />
-                <InfoCell icon="person-circle-outline" label="Driver" value={r.driverInfo?.name || "Not assigned"} />
+                <InfoCell icon="car-outline" label="Vehicle" value={vehicle} />
+                <InfoCell icon="person-circle-outline" label="Driver" value={driver} />
               </View>
 
               <View style={styles.actions}>
@@ -124,7 +162,7 @@ export default function PartnerRoutes() {
                 </Pressable>
               </View>
               <Text style={[type.small, { textAlign: "center", marginTop: 8, fontSize: 12 }]}>
-                {(r.schedules || []).length} schedule{(r.schedules || []).length === 1 ? "" : "s"} configured
+                {routeSchedules.length} schedule{routeSchedules.length === 1 ? "" : "s"} configured
               </Text>
             </Card>
           );
