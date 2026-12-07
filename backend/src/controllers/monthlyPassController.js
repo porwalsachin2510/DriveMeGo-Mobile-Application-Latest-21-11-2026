@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import MonthlyPass from "../models/MonthlyPass.js";
 import Route from "../models/Route.js";
 import Contract from "../models/Contract.js";

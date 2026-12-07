@@ -7215,7 +7215,8 @@ export const getCommuterRoutes = async (req, res) => {
                 tripType: route.tripType || 'One Way',
                 operatingDays: route.availableDays || [],
                 availableDays: route.availableDays || [],
-                startDate: route.startDate,
+                startDate: route.routeStartDate || route.startDate || null,
+                routeStartDate: route.routeStartDate || null,
                 currency: route.pricing?.currency || 'KWD',
                 pricing: route.pricing || {},
                 createdAt: route.createdAt

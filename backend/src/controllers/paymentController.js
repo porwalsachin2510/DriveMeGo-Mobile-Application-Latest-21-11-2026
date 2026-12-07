@@ -12,6 +12,7 @@ import EMIPayment from "../models/EMIPayment.js"
 import ProcessedPayment from "../models/ProcessedPayment.js"
 import ExtraServiceRequest from "../models/ExtraServiceRequest.js"
 import Invoice from "../models/Invoice.js"
+import PaymentSchedule from "../models/PaymentSchedule.js"
 import { creditAdminNegotiationCommission } from "./walletController.js"
 import { createNotification, sendRealTimeNotification, sendAdminNotification, sendPassActivatedNotification } from "../Services/notificationService.js"
 import paymentGatewayService, {

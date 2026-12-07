@@ -1967,9 +1967,9 @@ export const verifyEMIPayment = async (req, res) => {
 // @route   GET/POST /api/emi-payments/verify-online
 // @access  Public (callback from payment gateway)
 export const verifyEMIOnlinePayment = async (req, res) => {
+    // Declared outside try so the catch block can reset verification state.
+    const session_id = req.query?.session_id || req.body?.sessionId || req.body?.session_id
     try {
-        // Support both GET (query params) and POST (body params)
-        const session_id = req.query.session_id || req.body.sessionId || req.body.session_id
         const provider = req.query.provider || req.body.provider
 
         console.log("[v0] EMI online payment verification:", { session_id, provider, method: req.method })
