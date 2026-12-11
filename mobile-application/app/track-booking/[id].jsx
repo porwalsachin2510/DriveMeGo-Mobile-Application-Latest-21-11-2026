@@ -1,16 +1,19 @@
+import { useEffect, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../src/components/Screen";
 import { AppHeader } from "../../src/components/AppHeader";
 import { LiveMap } from "../../src/components/LiveMap";
 import { Badge, Button, Card, EmptyState, Loading } from "../../src/components/ui";
 import { bookingService } from "../../src/services";
+import { getSocket, subscribeToBooking } from "../../src/lib/socket";
 import { activeLegDriverId, activeLegLabel, activeLegRouteLabel, bookingFrom, isTripActive } from "../../src/utils/commuterBooking";
 import { colors, type } from "../../src/theme";
 
-const POLL_MS = 5000;
+// The socket delivers live positions; polling is only a safety net if the socket drops.
+const FALLBACK_POLL_MS = 15000;
 
 const toPoint = (loc) => {
   const lat = Number(loc?.latitude ?? loc?.lat);
@@ -18,20 +21,76 @@ const toPoint = (loc) => {
   return Number.isFinite(lat) && Number.isFinite(lng) && (lat || lng) ? { latitude: lat, longitude: lng } : null;
 };
 
+const pointFromEvent = (data) => toPoint(data?.location) || toPoint(data);
+
+function useLiveBookingSocket(bookingId, onEnded, onStarted) {
+  const [livePoint, setLivePoint] = useState(null);
+  const [liveAt, setLiveAt] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const [ended, setEnded] = useState(false);
+
+  useEffect(() => {
+    if (!bookingId) return undefined;
+    const socket = getSocket();
+    const onLocation = (data) => {
+      if (data?.bookingId && String(data.bookingId) !== String(bookingId)) return;
+      const p = pointFromEvent(data);
+      if (!p) return;
+      setLivePoint(p);
+      setLiveAt(data?.timestamp ? new Date(data.timestamp) : new Date());
+      setEnded(false);
+    };
+    const onStop = () => {
+      setEnded(true);
+      setLivePoint(null);
+      onEnded?.();
+    };
+    const onStart = () => {
+      setEnded(false);
+      onStarted?.();
+    };
+    const onConnect = () => setConnected(true);
+    const onDisconnect = () => setConnected(false);
+
+    setConnected(socket.connected);
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    const unsubscribe = subscribeToBooking(String(bookingId), {
+      "driver-location-update": onLocation,
+      "b2c-driver-location": onLocation,
+      "trip-completed": onStop,
+      "stop-location-sharing": onStop,
+      "b2c-trip-started": onStart,
+    });
+    return () => {
+      unsubscribe();
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+    };
+  }, [bookingId, onEnded, onStarted]);
+
+  return { livePoint, liveAt, connected, ended };
+}
+
 export default function TrackBooking() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/booking-details/${id}`));
 
-  const bookingQ = useQuery({ queryKey: ["booking", id], queryFn: () => bookingService.details(id), refetchInterval: POLL_MS });
+  const [refreshBooking] = useState(() => () => queryClient.invalidateQueries({ queryKey: ["booking", id] }));
+  const live = useLiveBookingSocket(id, refreshBooking, refreshBooking);
+  const pollMs = live.connected ? FALLBACK_POLL_MS : 5000;
+
+  const bookingQ = useQuery({ queryKey: ["booking", id], queryFn: () => bookingService.details(id), refetchInterval: pollMs });
   const b = bookingFrom(bookingQ.data);
   const driverId = activeLegDriverId(b);
 
   const locQ = useQuery({
     queryKey: ["booking", id, "driver-location", driverId],
     queryFn: () => bookingService.driverLocation(driverId, id),
-    enabled: !!driverId,
-    refetchInterval: POLL_MS,
+    enabled: !!driverId && !live.ended,
+    refetchInterval: pollMs,
   });
 
   if (bookingQ.isLoading) return <Screen header={<AppHeader onBack={back} />}><Loading /></Screen>;
@@ -44,39 +103,48 @@ export default function TrackBooking() {
   }
 
   const loc = locQ.data?.data || {};
-  const point = toPoint(loc.location);
-  const active = isTripActive(b);
+  const active = isTripActive(b) && !live.ended;
+  const point = active ? live.livePoint || toPoint(loc.location) : null;
   const onReturn = loc.isReturnTrip || (activeLegLabel(b) || "").startsWith("Return");
   const driver = (onReturn ? b.returnDriverInfo : b.outboundDriverInfo) || b.driverInfo || {};
-  const statusText = !active
-    ? "This trip is not in progress. Tracking is available once your driver starts the trip."
-    : loc.trackingAllowed === false
-      ? loc.message || "Tracking is not available for this booking yet."
-      : point
-        ? "Driver is online"
-        : loc.message || "Waiting for driver location...";
+  const statusText = live.ended
+    ? "Trip completed. Live location sharing has ended."
+    : !active
+      ? "This trip is not in progress. Tracking is available once your driver starts the trip."
+      : loc.trackingAllowed === false && !live.livePoint
+        ? loc.message || "Tracking is not available for this booking yet."
+        : point
+          ? live.livePoint
+            ? "Driver is live"
+            : "Driver is online"
+          : loc.message || "Waiting for driver location...";
 
   return (
     <Screen header={<AppHeader onBack={back} />} refreshing={locQ.isRefetching} onRefresh={() => { bookingQ.refetch(); locQ.refetch(); }}>
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Text style={type.h2}>Live Driver Tracking</Text>
-          <Badge label={active ? "Live" : "Not Live"} tone={active ? "success" : "muted"} />
+          <Badge label={active ? "Live" : live.ended ? "Completed" : "Not Live"} tone={active ? "success" : "muted"} />
         </View>
         <Text style={[type.small, { marginTop: 4 }]}>Tracking: {activeLegRouteLabel(b, !!onReturn)}</Text>
         <View style={styles.status}>
           <View style={[styles.dot, { backgroundColor: point && active ? colors.success : colors.muted }]} />
           <Text style={[type.body, { flex: 1 }]}>{statusText}</Text>
         </View>
+        <Text style={[type.small, { marginTop: 6 }]}>
+          {live.connected ? "Real-time connection active" : "Reconnecting to real-time updates..."}
+        </Text>
       </Card>
 
       <View style={{ marginTop: 14 }}>
-        {point && active ? (
+        {point ? (
           <LiveMap marker={point} label={driver.name || "Driver"} vehicle height={360} />
         ) : (
           <Card style={styles.placeholder}>
-            <Ionicons name="map-outline" size={40} color={colors.teal} />
-            <Text style={[type.small, { textAlign: "center", marginTop: 8 }]}>The map will appear here when the driver shares location.</Text>
+            <Ionicons name={live.ended ? "checkmark-circle-outline" : "map-outline"} size={40} color={colors.teal} />
+            <Text style={[type.small, { textAlign: "center", marginTop: 8 }]}>
+              {live.ended ? "Your trip has been completed." : "The map will appear here when the driver shares location."}
+            </Text>
           </Card>
         )}
       </View>
@@ -97,7 +165,12 @@ export default function TrackBooking() {
             {driver.phone ? <Button title="Call" small icon="call" onPress={() => Linking.openURL(`tel:${driver.phone}`)} /> : null}
           </View>
         ) : null}
-        {point ? <Text style={[type.small, { marginTop: 10 }]}>{`Last position: ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`}</Text> : null}
+        {point ? (
+          <Text style={[type.small, { marginTop: 10 }]}>
+            {`Last position: ${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}`}
+            {live.liveAt ? ` · ${live.liveAt.toLocaleTimeString()}` : ""}
+          </Text>
+        ) : null}
       </Card>
     </Screen>
   );

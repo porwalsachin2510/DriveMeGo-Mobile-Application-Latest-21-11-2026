@@ -57,7 +57,8 @@ export const partnerBookingService = {
 export const dailyTripService = {
   today: () => api.get("/b2c-daily-trips/today").then(unwrap),
   upcoming: () => api.get("/b2c-daily-trips/upcoming").then(unwrap),
-  selfDriverTrips: () => api.get("/b2c-daily-trips/partner/self-driver-trips").then(unwrap),
+  selfDriverTrips: (filter = "all") =>
+    api.get("/b2c-daily-trips/partner/self-driver-trips", { params: { filter } }).then(unwrap),
   start: (tripId) => api.put(`/b2c-daily-trips/partner/start/${tripId}`).then(unwrap),
   complete: (tripId) => api.put(`/b2c-daily-trips/partner/complete/${tripId}`).then(unwrap),
 };

@@ -19,6 +19,8 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Drive Me Go uses your location to share live trip progress with your passengers.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Drive Me Go uses your location during an active trip so passengers can track the ride.",
+        "NSLocationAlwaysUsageDescription": "Drive Me Go keeps sharing your location during an active trip, even when the app is closed, until you complete the trip.",
+        "UIBackgroundModes": ["location", "fetch"],
         "NSCameraUsageDescription": "Allow camera access to take a profile photo.",
         "NSPhotoLibraryUsageDescription": "Allow photo access to choose a profile photo."
       }
@@ -34,6 +36,9 @@
       "permissions": [
         "ACCESS_COARSE_LOCATION",
         "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION",
         "CAMERA",
         "READ_MEDIA_IMAGES"
       ]
@@ -61,7 +66,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Drive Me Go uses your location to share live trip progress with your passengers."
+          "locationWhenInUsePermission": "Drive Me Go uses your location to share live trip progress with your passengers.",
+          "locationAlwaysAndWhenInUsePermission": "Drive Me Go keeps sharing your location during an active trip, even when the app is closed, until you complete the trip.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "@react-native-community/datetimepicker",
