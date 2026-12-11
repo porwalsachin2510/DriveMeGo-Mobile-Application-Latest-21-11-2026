@@ -9,7 +9,7 @@ import { DriverBanner, GradientAction, HelpStrip, MetaCell, PageTitle, SegmentTa
 import { useLocationSharing } from "../context/LocationContext";
 import { DriverAvailabilityCard } from "./DriverAvailability";
 import { b2cDriverService } from "../services/driver";
-import { bookingDate, bookingRoute, longDate, passengerName, placeName, shortDate, statusOf, toTime12 } from "../utils/driver";
+import { bookingDate, bookingRoute, longDate, money, passengerName, placeName, shortDate, statusOf, toTime12 } from "../utils/driver";
 import { colors, radius, shadow } from "../theme";
 
 const LIVE_HREF = "/b2c-driver/live";
@@ -27,9 +27,19 @@ const STATUS_META = {
 const metaOf = (s) => STATUS_META[s] || { label: s ? s.replace(/_/g, " ") : "Pending", tone: "muted" };
 
 const GROUPS = {
-  confirmed: (s) => ["PENDING", "CONFIRMED", "ACCEPTED", "SCHEDULED"].includes(s),
+  pending: (s) => s === "PENDING",
+  confirmed: (s) => ["CONFIRMED", "ACCEPTED", "SCHEDULED"].includes(s),
   progress: (s) => s === "IN_PROGRESS",
   completed: (s) => s === "COMPLETED",
+  rejected: (s) => ["REJECTED", "CANCELLED"].includes(s),
+};
+
+const initialTabOf = (bookings) => {
+  const statuses = bookings.map(statusOf);
+  if (statuses.includes("IN_PROGRESS")) return "progress";
+  if (statuses.some((s) => GROUPS.confirmed(s))) return "confirmed";
+  if (statuses.includes("PENDING")) return "pending";
+  return "confirmed";
 };
 
 const bookingTimeOf = (b) => b?.pickupTime || b?.departureTime || b?.startTime || b?.travelTime || "";
@@ -50,13 +60,26 @@ export function B2CBookingsScreen() {
     queryFn: () => b2cDriverService.bookings(),
     refetchInterval: 60000,
   });
-  const [tab, setTab] = useState("confirmed");
+  const [pickedTab, setPickedTab] = useState(null);
   const bookings = query.data?.data?.bookings || [];
+  const tab = pickedTab || initialTabOf(bookings);
 
   const counts = useMemo(() => {
-    const c = { confirmed: 0, progress: 0, completed: 0 };
+    const c = { pending: 0, confirmed: 0, progress: 0, completed: 0, rejected: 0 };
     bookings.forEach((b) => Object.keys(c).forEach((k) => GROUPS[k](statusOf(b)) && (c[k] += 1)));
     return c;
+  }, [bookings]);
+
+  const stats = useMemo(() => {
+    const statuses = bookings.map(statusOf);
+    const accepted = statuses.filter((s) => ["ACCEPTED", "IN_PROGRESS", "COMPLETED"].includes(s)).length;
+    const rejected = statuses.filter((s) => s === "REJECTED").length;
+    const decisions = accepted + rejected;
+    return {
+      total: bookings.length,
+      completed: statuses.filter((s) => s === "COMPLETED").length,
+      rate: decisions > 0 ? Math.round((accepted / decisions) * 100) : 100,
+    };
   }, [bookings]);
 
   const visible = useMemo(
@@ -69,14 +92,29 @@ export function B2CBookingsScreen() {
       <DriverBanner liveHref={LIVE_HREF} />
       <DriverAvailabilityCard />
       <PageTitle title="My Bookings" subtitle="Passengers booked on your routes." />
+      <View style={styles.statsRow}>
+        {[
+          { label: "Total", value: stats.total },
+          { label: "Completed", value: stats.completed },
+          { label: "Acceptance", value: `${stats.rate}%` },
+        ].map((s) => (
+          <View key={s.label} style={styles.statBox}>
+            <Text style={styles.statValue}>{String(s.value)}</Text>
+            <Text style={styles.metaLabel}>{s.label}</Text>
+          </View>
+        ))}
+      </View>
       <View style={{ marginBottom: 14 }}>
         <SegmentTabs
+          scrollable
           value={tab}
-          onChange={setTab}
+          onChange={setPickedTab}
           items={[
+            { key: "pending", label: "Pending", count: counts.pending },
             { key: "confirmed", label: "Confirmed", count: counts.confirmed },
             { key: "progress", label: "In Progress", count: counts.progress },
             { key: "completed", label: "Completed", count: counts.completed },
+            { key: "rejected", label: "Rejected", count: counts.rejected },
           ]}
         />
       </View>
@@ -107,7 +145,15 @@ export function B2CBookingsScreen() {
                   <MetaCell icon="time-outline" label="Time" value={toTime12(bookingTimeOf(b))} />
                   <View style={styles.vDivider} />
                   <MetaCell icon="person-outline" label="Seats" value={String(count)} />
+                  <View style={styles.vDivider} />
+                  <MetaCell icon="cash-outline" label="Amount" value={money(b.paymentAmount, b.currency || "AED")} />
                 </View>
+                {statusOf(b) === "PENDING" ? (
+                  <Text style={styles.note}>Awaiting confirmation from your B2C partner.</Text>
+                ) : null}
+                {statusOf(b) === "REJECTED" && b.rejectionReason ? (
+                  <Text style={styles.note}>{`Reason: ${b.rejectionReason}`}</Text>
+                ) : null}
                 <View style={styles.passengerBox}>
                   <Text style={styles.boxLabel}>Passenger</Text>
                   <Text style={styles.passengerName}>{passengerName(b.passengerId ? { passengerId: b.passengerId } : b)}</Text>
@@ -363,6 +409,10 @@ const styles = StyleSheet.create({
   stopRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   stopChip: { fontSize: 11, fontWeight: "700", color: colors.tealDark, backgroundColor: "#CDEFF3", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, overflow: "hidden" },
   call: { fontSize: 13, fontWeight: "800", color: colors.tealDark },
+  note: { fontSize: 12, color: colors.muted, fontStyle: "italic" },
+  statsRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
+  statBox: { flex: 1, alignItems: "center", gap: 2, paddingVertical: 12, backgroundColor: "#fff", borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, ...shadow },
+  statValue: { fontSize: 20, fontWeight: "800", color: colors.navy },
   summary: { flexDirection: "row", gap: 16, backgroundColor: "#fff", borderRadius: radius.xl, padding: 16, borderWidth: 1, borderColor: colors.border, ...shadow },
   summaryLeft: { alignItems: "center", justifyContent: "center", gap: 4, width: 120 },
   avg: { fontSize: 44, fontWeight: "800", color: colors.navy },
