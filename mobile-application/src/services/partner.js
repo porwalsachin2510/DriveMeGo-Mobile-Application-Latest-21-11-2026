@@ -44,6 +44,10 @@ export const scheduleService = {
   createSchedule: (payload) => api.post("/b2c-schedules/schedules", payload).then(unwrap),
   schedules: (routeId) => api.get("/b2c-schedules/schedules", { params: routeId ? { routeId } : {} }).then(unwrap),
   deleteSchedule: (scheduleId) => api.delete(`/b2c-schedules/schedules/${scheduleId}`).then(unwrap),
+  changeTripDriver: (routeId, { scheduleId, tripTimeId, newDriverId, leg }) =>
+    api.put(`/b2c-schedules/routes/${routeId}/change-trip-driver`, { scheduleId, tripTimeId, newDriverId, leg }).then(unwrap),
+  changeTripVehicle: (routeId, { scheduleId, tripTimeId, newVehicleId, leg }) =>
+    api.put(`/b2c-schedules/routes/${routeId}/change-trip-vehicle`, { scheduleId, tripTimeId, newVehicleId, leg }).then(unwrap),
   addToRoute: (routeId, payload) => api.post("/b2c-schedules/schedules", { ...payload, routeId }).then(unwrap),
 };
 

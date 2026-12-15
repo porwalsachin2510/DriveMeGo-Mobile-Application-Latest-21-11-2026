@@ -152,6 +152,22 @@ export default function PartnerRoutes() {
               </View>
 
               <View style={styles.actions}>
+                {[
+                  ["vehicle", "car-outline", "Change Vehicle"],
+                  ["driver", "person-outline", "Change Driver"],
+                ].map(([mode, icon, label]) => (
+                  <Pressable
+                    key={mode}
+                    accessibilityRole="button"
+                    style={[styles.action, { backgroundColor: colors.tealDark }]}
+                    onPress={() => router.push({ pathname: "/partner/change-assignment", params: { routeId: r._id, mode, from: r.fromLocation, to: r.toLocation } })}
+                  >
+                    <Ionicons name={icon} size={16} color={colors.white} />
+                    <Text style={[styles.actionText, { color: colors.white }]}>{label}</Text>
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.actions}>
                 <Pressable style={[styles.action, { backgroundColor: colors.tealSoft }]} onPress={() => router.push({ pathname: "/partner/add-schedule", params: { routeId: r._id } })}>
                   <Ionicons name="add-circle-outline" size={16} color={colors.tealDark} />
                   <Text style={[styles.actionText, { color: colors.tealDark }]}>Add Schedule</Text>
