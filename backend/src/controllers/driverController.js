@@ -1317,7 +1317,11 @@ export const getB2CPartnerDrivers = async (req, res) => {
                 b2cPartnerId: req.userId,
                 createdAt: b2cPartner.createdAt,
                 // Add driver-like fields for compatibility
-                licenseNumber: b2cPartner.driverInfo?.licenseNumber || null,
+                licenseNumber:
+                    b2cPartner.driverInfo?.licenseNumber ||
+                    b2cPartner.licenseNumber ||
+                    (b2cPartner.routeListings || []).find((r) => r?.licenseNumber)?.licenseNumber ||
+                    null,
                 licenseExpiry: b2cPartner.driverInfo?.licenseExpiry || null,
                 experience: b2cPartner.yearsOfExperience || 0,
                 status: b2cPartner.driverInfo?.status || 'AVAILABLE',

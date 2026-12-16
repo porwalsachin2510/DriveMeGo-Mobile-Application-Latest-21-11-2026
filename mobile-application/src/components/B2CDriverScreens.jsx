@@ -42,7 +42,8 @@ const initialTabOf = (bookings) => {
   return "confirmed";
 };
 
-const bookingTimeOf = (b) => b?.pickupTime || b?.departureTime || b?.startTime || b?.travelTime || "";
+const bookingTimeOf = (b) =>
+  b?.outboundTripTime || b?.pickupTime || b?.departureTime || b?.startTime || b?.travelTime || b?.returnTripTime || "";
 const routeOf = (b) => {
   const r = bookingRoute(b);
   const route = b?.routeId;

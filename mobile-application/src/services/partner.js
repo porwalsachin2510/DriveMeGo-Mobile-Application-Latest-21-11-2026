@@ -25,6 +25,11 @@ export const partnerService = {
   toggleSelfDriver: (payload) => api.post("/b2c-partner/self-driver/toggle", payload).then(unwrap),
 
   routes: () => api.get("/b2c-partner/routes").then(unwrap),
+  schedules: (routeId) => api.get("/b2c-schedules/schedules", { params: routeId ? { routeId } : {} }).then(unwrap),
+  changeTripDriver: (routeId, { scheduleId, tripTimeId, newDriverId, leg }) =>
+    api.put(`/b2c-schedules/routes/${routeId}/change-trip-driver`, { scheduleId, tripTimeId, newDriverId, leg }).then(unwrap),
+  changeTripVehicle: (routeId, { scheduleId, tripTimeId, newVehicleId, leg }) =>
+    api.put(`/b2c-schedules/routes/${routeId}/change-trip-vehicle`, { scheduleId, tripTimeId, newVehicleId, leg }).then(unwrap),
   deleteRoute: (id) => api.delete(`/b2c-partner/routes/${id}`).then(unwrap),
   assignDriverToRoute: (payload) => api.post("/b2c-partner/assign-driver-route", payload).then(unwrap),
   assignDriverToVehicle: (vehicleId, payload) =>
@@ -82,6 +87,7 @@ export const settlementService = {
 
 export const ratingsService = {
   driverRatings: (params) => api.get("/travel-history/driver-ratings", { params }).then(unwrap),
+  passengerFeedback: (params) => api.get("/engagement/feedback/partner", { params }).then(unwrap),
 };
 
 

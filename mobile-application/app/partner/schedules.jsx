@@ -12,6 +12,36 @@ import { colors, radius, type } from "../../src/theme";
 
 const isActive = (s) => s.isActive !== false && String(s.status || "Active").toLowerCase() === "active";
 
+const vehicleLabel = (v) => (v?.model ? `${v.model} ${v.licensePlate || ""}`.trim() : null);
+
+// Mirrors the web: trip-level (onward + return leg) assignments take precedence over schedule-level ones.
+const collect = (s, pick) => {
+  const values = new Set();
+  for (const tt of s.tripTimes || []) {
+    const isRound = tt.tripType === "Round Trip";
+    [pick(tt, "out"), isRound ? pick(tt, "ret") : null].forEach((v) => v && values.add(v));
+  }
+  return [...values];
+};
+
+const scheduleVehicles = (s) => {
+  const list = collect(s, (tt, leg) =>
+    leg === "out"
+      ? vehicleLabel(tt.effectiveVehicle || tt.tripVehicleInfo)
+      : vehicleLabel(tt.effectiveReturnVehicle || tt.returnVehicleInfo)
+  );
+  return list.length ? list.join(", ") : vehicleLabel(s.assignedVehicle) || "Not assigned";
+};
+
+const scheduleDrivers = (s) => {
+  const list = collect(s, (tt, leg) =>
+    leg === "out"
+      ? (tt.effectiveDriver || tt.tripDriverInfo)?.name
+      : (tt.effectiveReturnDriver || tt.returnDriverInfo)?.name
+  );
+  return list.length ? list.join(", ") : s.driverInfo?.name || "Not assigned";
+};
+
 export default function PartnerSchedules() {
   const router = useRouter();
   const qc = useQueryClient();
@@ -95,8 +125,8 @@ export default function PartnerSchedules() {
               </View>
 
               <View style={styles.grid}>
-                <InfoCell icon="car-outline" label="Vehicle" value={s.assignedVehicle?.model ? `${s.assignedVehicle.model} ${s.assignedVehicle.licensePlate || ""}`.trim() : "Not assigned"} />
-                <InfoCell icon="person-circle-outline" label="Driver" value={s.driverInfo?.name || "Not assigned"} />
+                <InfoCell icon="car-outline" label="Vehicle" value={scheduleVehicles(s)} />
+                <InfoCell icon="person-circle-outline" label="Driver" value={scheduleDrivers(s)} />
               </View>
 
               <Text style={[type.caption, { marginTop: 2 }]}>Trip times ({trips.length})</Text>
@@ -112,7 +142,7 @@ export default function PartnerSchedules() {
                     </Text>
                     <Text style={[type.small, { fontSize: 12, flex: 1, textAlign: "right" }]} numberOfLines={1}>
                       {t.tripType || "One Way"}
-                      {t.driverInfo?.name ? ` · ${t.driverInfo.name}` : ""}
+                      {t.effectiveDriver?.name ? ` · ${t.effectiveDriver.name}` : ""}
                     </Text>
                   </View>
                 ))

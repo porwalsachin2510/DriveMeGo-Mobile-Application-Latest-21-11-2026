@@ -84,8 +84,10 @@ export function DriverLiveScreen({ variant, liveHref, onBack, tripsHref }) {
       : trip?.toLocation?.lat != null
         ? { latitude: trip.toLocation.lat, longitude: trip.toLocation.lng }
         : undefined;
-  const vehicleName = trip?.vehicleId?.vehicleName || trip?.vehicleId?.model || "--";
-  const plate = trip?.vehicleId?.registrationNumber || trip?.vehicleId?.licensePlate || "--";
+  const veh = trip?.vehicleInfo || (typeof trip?.vehicleId === "object" ? trip.vehicleId : null) || trip?.vehicle || {};
+  const vehicleName =
+    [veh.vehicleName || veh.model || trip?.vehicleModel, veh.vehicleType].filter(Boolean).join(" · ") || "--";
+  const plate = veh.registrationNumber || veh.licensePlate || veh.plateNumber || trip?.vehiclePlate || "--";
   const corporate = variant === "corporate";
 
   const toggle = () => (sharing ? stop() : start());

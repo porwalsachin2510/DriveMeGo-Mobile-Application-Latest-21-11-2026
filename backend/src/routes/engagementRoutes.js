@@ -10,6 +10,7 @@ import {
     deleteEmergencyContact,
     submitFeedback,
     myFeedback,
+    partnerFeedback,
     adminListFeedback,
     adminRespondFeedback,
     listFaqs,
@@ -71,6 +72,7 @@ router.delete("/emergency-contacts/:id", verifyToken, deleteEmergencyContact)
 // Feedback
 router.post("/feedback", verifyToken, submitFeedback)
 router.get("/feedback/mine", verifyToken, myFeedback)
+router.get("/feedback/partner", verifyToken, partnerFeedback)
 router.get("/feedback/admin", verifyToken, checkAdminRole, adminListFeedback)
 router.put("/feedback/admin/:id", verifyToken, checkAdminRole, adminRespondFeedback)
 
