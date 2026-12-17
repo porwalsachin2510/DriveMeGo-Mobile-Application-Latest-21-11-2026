@@ -86,8 +86,8 @@ export function DriverLiveScreen({ variant, liveHref, onBack, tripsHref }) {
         : undefined;
   const veh = trip?.vehicleInfo || (typeof trip?.vehicleId === "object" ? trip.vehicleId : null) || trip?.vehicle || {};
   const vehicleName =
-    [veh.vehicleName || veh.model || trip?.vehicleModel, veh.vehicleType].filter(Boolean).join(" · ") || "--";
-  const plate = veh.registrationNumber || veh.licensePlate || veh.plateNumber || trip?.vehiclePlate || "--";
+    [[veh.make, veh.vehicleName || veh.model || trip?.vehicleModel].filter(Boolean).join(" "), veh.vehicleType].filter(Boolean).join(" · ") || "--";
+  const plate = veh.registrationNumber || veh.vehicleNumber || veh.licensePlate || veh.plateNumber || trip?.vehiclePlate || "--";
   const corporate = variant === "corporate";
 
   const toggle = () => (sharing ? stop() : start());
