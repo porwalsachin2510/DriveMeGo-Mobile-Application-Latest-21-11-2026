@@ -259,6 +259,65 @@ function ListRow({ icon, label, value }) {
   );
 }
 
+function AssignedRouteCard() {
+  const query = useQuery({
+    queryKey: ["employee", "assigned-route"],
+    queryFn: employeeService.assignedRoute,
+    refetchInterval: 120000,
+  });
+  const info = query.data?.data;
+  if (query.isLoading || !info) return null;
+
+  if (!info.route) {
+    return (
+      <View style={[styles.card, { marginBottom: 14 }]}>
+        <Text style={styles.listValue}>No Route Assigned</Text>
+        <Text style={[styles.metaLabel, { marginTop: 4 }]}>
+          You have not been assigned to a route yet. Please contact your manager or coordinator.
+        </Text>
+      </View>
+    );
+  }
+
+  const v = info.vehicle;
+  const vehicleText = v
+    ? [v.vehicleName || [v.make, v.model].filter(Boolean).join(" "), (v.registrationNumber || v.licensePlate) && `(${v.registrationNumber || v.licensePlate})`]
+        .filter(Boolean)
+        .join(" ") || "Not assigned"
+    : "Not assigned";
+  const stops = Array.isArray(info.route.stopPoints) ? info.route.stopPoints : [];
+
+  return (
+    <View style={[styles.card, { marginBottom: 14, gap: 10 }]}>
+      <Text style={styles.metaLabel}>Your Assigned Route</Text>
+      <Text style={styles.route}>{`${placeName(info.route.fromLocation)} \u2192 ${placeName(info.route.toLocation)}`}</Text>
+      <View style={styles.listRows}>
+        <ListRow icon="bus-outline" label="Vehicle" value={v?.vehicleCategory ? `${vehicleText} \u2022 ${v.vehicleCategory}` : vehicleText} />
+        <ListRow icon="person-outline" label="Driver" value={info.driver?.fullName || "Not assigned"} />
+        <ListRow icon="time-outline" label="Shift Type" value={info.shiftType || "Full Day"} />
+        {info.seatNumber ? <ListRow icon="grid-outline" label="Seat" value={String(info.seatNumber)} /> : null}
+      </View>
+      <PointRow pickup={info.pickupStop || "Not assigned"} dropoff={info.dropoffStop || "Not assigned"} />
+      {stops.length > 0 ? (
+        <View style={{ gap: 4 }}>
+          <Text style={styles.metaLabel}>Stop Points</Text>
+          {stops.map((s, i) => (
+            <Text key={`${s.location}-${i}`} style={styles.footText}>
+              {`${placeName(s.location) || s.location} - ${s.time ? toTime12(s.time) : "Time not specified"}`}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {info.driver?.phone ? (
+        <Pressable onPress={() => Linking.openURL(`tel:${info.driver.phone}`)} style={styles.callBtn}>
+          <Ionicons name="call" size={16} color="#fff" />
+          <Text style={styles.callText}>Call Driver</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 export function EmployeeTransportScreen() {
   const router = useRouter();
   const query = useDashboard();
@@ -280,6 +339,7 @@ export function EmployeeTransportScreen() {
     <Screen header={<AppHeader onBack={() => router.back()} />} tabBarSpace refreshing={query.isRefetching} onRefresh={() => query.refetch()}>
       <PageTitle title="Transport Info" subtitle="View your transport details and trip information" />
       <PassengerQuickActions basePath={rolePath(user?.role, "").replace(/\/$/, "")} />
+      <AssignedRouteCard />
       {query.isLoading ? (
         <Loading />
       ) : trips.length === 0 ? (

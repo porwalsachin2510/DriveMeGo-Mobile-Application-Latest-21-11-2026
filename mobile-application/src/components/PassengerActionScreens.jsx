@@ -95,7 +95,15 @@ export function PassengerFeedbackScreen() {
   const data = query.data?.data;
 
   const ratedIds = useMemo(
-    () => new Set((data?.employee?.feedback?.feedbackHistory || data?.feedbackHistory || []).map((f) => String(f.tripId))),
+    () =>
+      new Set(
+        (
+          data?.employeeProfile?.feedback?.feedbackHistory ||
+          data?.employee?.feedback?.feedbackHistory ||
+          data?.feedbackHistory ||
+          []
+        ).map((f) => String(f.tripId)),
+      ),
     [data],
   );
   const completed = useMemo(
