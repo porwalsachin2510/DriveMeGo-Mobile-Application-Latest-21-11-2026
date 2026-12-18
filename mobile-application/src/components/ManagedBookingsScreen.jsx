@@ -75,32 +75,28 @@ const vehicleLabel = (b) => {
 function PassengerBlock({ booking, corporate, terms }) {
   const list = booking.passengers || [];
   if (list.length === 0) return null;
-  const first = list[0] || {};
   const school = terms.segment === "school";
-  const label = school ? `${terms.passengers} to Pickup:` : "Passengers to Pickup:";
+  const label = corporate
+    ? school ? `${terms.passengers.toUpperCase()}:` : "PASSENGERS:"
+    : `${school ? terms.passengers.toUpperCase() : "PASSENGERS"} TO PICKUP:`;
   return (
     <View style={styles.passengerBox}>
-      <Text style={styles.boxLabel}>{corporate ? (school ? `${terms.passengers.toUpperCase()}:` : "PASSENGERS:") : label}</Text>
+      <Text style={styles.boxLabel}>{label}</Text>
       {list.map((p, i) => (
-        <View key={p._id || i} style={corporate ? styles.passengerRow : undefined}>
-          <View style={corporate ? styles.nameChip : undefined}>
-            {corporate ? <Ionicons name="person-outline" size={14} color={colors.navy} /> : null}
-            <Text style={corporate ? styles.nameChipText : styles.passengerName}>{passengerName(p)}</Text>
+        <View key={p._id || i} style={styles.passengerRow}>
+          <View style={styles.nameChip}>
+            <Ionicons name="person-outline" size={14} color={colors.navy} />
+            <Text style={styles.nameChipText}>{passengerName(p)}</Text>
           </View>
-          {corporate && (p.pickupStop || p.dropoffStop) ? (
+          {p.seatNumber || p.pickupStop || p.dropoffStop ? (
             <View style={styles.stopRow}>
+              {p.seatNumber ? <Text style={styles.stopChip}>{`Seat ${p.seatNumber}`}</Text> : null}
               {p.pickupStop ? <Text style={styles.stopChip}>{`Pickup: ${p.pickupStop}`}</Text> : null}
               {p.dropoffStop ? <Text style={styles.stopChip}>{`Drop: ${p.dropoffStop}`}</Text> : null}
             </View>
           ) : null}
         </View>
       ))}
-      {!corporate && (first.pickupStop || first.dropoffStop) ? (
-        <View style={styles.stopRow}>
-          {first.pickupStop ? <Text style={styles.stopChip}>{`Pickup: ${first.pickupStop}`}</Text> : null}
-          {first.dropoffStop ? <Text style={styles.stopChip}>{`Drop: ${first.dropoffStop}`}</Text> : null}
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -115,7 +111,8 @@ function BookingCard({ booking, corporate, terms, busyId, onStart, onComplete, o
   const firstPassenger = booking.passengers?.[0];
   const pickup = firstPassenger?.pickupStop || from;
   const dropoff = firstPassenger?.dropoffStop || to;
-  const showDetails = expanded || inProgress || corporate;
+  const showDetails = expanded || inProgress || corporate || confirmed;
+  const count = passengerCountOf(booking);
   const vehicle = vehicleLabel(booking);
 
   return (
@@ -172,27 +169,29 @@ function BookingCard({ booking, corporate, terms, busyId, onStart, onComplete, o
       {confirmed ? (
         <View style={styles.actionRow}>
           <GradientAction
-            title="Start Trip"
+            title={count > 1 ? `Start Trip (${count})` : "Start Trip"}
             loading={busy}
             onPress={() => onStart(booking)}
             style={{ flex: 1 }}
           />
-          {corporate ? (
-            <Pressable onPress={onLive} style={styles.liveLink}>
-              <Ionicons name="location-outline" size={16} color={colors.tealDark} />
-              <Text style={styles.liveLinkText}>Live Location</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={onLive} style={styles.liveLink} accessibilityRole="link">
+            <Ionicons name="location-outline" size={16} color={colors.tealDark} />
+            <Text style={styles.liveLinkText}>Live Location</Text>
+          </Pressable>
         </View>
       ) : null}
 
       {inProgress ? (
         <View style={styles.actionRow}>
           <GradientAction title="Complete Trip" icon="checkmark" loading={busy} onPress={() => onComplete(booking)} style={{ flex: 1 }} />
+          <Pressable onPress={onLive} style={styles.liveLink} accessibilityRole="link">
+            <Ionicons name="location-outline" size={16} color={colors.tealDark} />
+            <Text style={styles.liveLinkText}>Live</Text>
+          </Pressable>
         </View>
       ) : null}
 
-      {status === "COMPLETED" && corporate ? (
+      {status === "COMPLETED" ? (
         <View style={styles.doneRow}>
           <Ionicons name="checkmark-circle" size={22} color={colors.success} />
           <View style={{ flex: 1 }}>

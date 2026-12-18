@@ -2958,6 +2958,7 @@ export const startB2B_PartnerDriverTrip = async (req, res) => {
             }
 
             trip.status = "IN_PROGRESS"
+            if (!trip.actualStartTime) trip.actualStartTime = new Date()
             trip.events.push({
                 eventType: "TRIP_STARTED",
                 timestamp: new Date(),
