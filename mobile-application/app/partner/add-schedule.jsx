@@ -7,7 +7,7 @@ import { Screen } from "../../src/components/Screen";
 import { PartnerHeader } from "../../src/components/partner";
 import { Button, Card, Loading } from "../../src/components/ui";
 import { SelectField } from "../../src/components/forms";
-import { TripCard, emptyTrip, serializeTrips } from "../../src/components/TripEditor";
+import { TripCard, driverOption, emptyTrip, serializeTrips, vehicleOption } from "../../src/components/TripEditor";
 import { partnerService, scheduleService } from "../../src/services/partner";
 import { toISODate } from "../../src/utils/format";
 import { colors, radius, type } from "../../src/theme";
@@ -26,11 +26,11 @@ export default function AddSchedule() {
   const route = routeList.find((r) => r._id === routeId);
   const routeOptions = routeList.map((r) => ({ value: r._id, label: `${r.fromLocation} → ${r.toLocation}` }));
   const vehicleOptions = useMemo(
-    () => (fleet.data?.fleet?.vehicles || []).map((v) => ({ value: v._id, label: `${v.model} (${v.licensePlate})`, sub: `${v.seatingCapacity} seats` })),
+    () => (fleet.data?.fleet?.vehicles || []).filter((v) => !v.status || v.status === "Active").map(vehicleOption),
     [fleet.data],
   );
   const driverOptions = useMemo(
-    () => (drivers.data?.drivers || []).map((d) => ({ value: d._id, label: d.fullName || d.name, sub: d.isSelf ? "You" : d.phoneNumber || d.phone })),
+    () => (drivers.data?.drivers || []).map(driverOption),
     [drivers.data],
   );
   const updateTrip = (i, t) => setTrips((cur) => cur.map((x, idx) => (idx === i ? t : x)));
@@ -84,7 +84,7 @@ export default function AddSchedule() {
 
       {trips.map((t, i) => (
         <View key={i} style={{ marginBottom: 16 }}>
-          <TripCard index={i} trip={t} onChange={(v) => updateTrip(i, v)} canRemove={trips.length > 1} onRemove={() => setTrips((c) => c.filter((_, idx) => idx !== i))} showAssignment drivers={driverOptions} vehicles={vehicleOptions} />
+          <TripCard index={i} trip={t} onChange={(v) => updateTrip(i, v)} canRemove={trips.length > 1} onRemove={() => setTrips((c) => c.filter((_, idx) => idx !== i))} showAssignment allTrips={trips} drivers={driverOptions} vehicles={vehicleOptions} />
         </View>
       ))}
 

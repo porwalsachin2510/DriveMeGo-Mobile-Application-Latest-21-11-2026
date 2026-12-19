@@ -9,12 +9,63 @@ import {
     reportEmergency as reportEmergencyService,
     reportTripDelay,
 } from "../Services/locationTrackingService.js";
+import CorporateEmployee from "../models/CorporateEmployee.js";
+import { broadcastManagedTripLocation } from "../Services/socketService.js";
+import { createNotification, sendAdminNotification } from "../Services/notificationService.js";
+
+// Managed drivers (corporate, B2B partner, school) run on the shared Trip model;
+// only B2C drivers use B2CPartnerTrip.
+const MANAGED_DRIVER_ROLES = ["CORPORATE_DRIVER", "B2B_PARTNER_DRIVER", "SCHOOL_PARTNER_DRIVER", "SCHOOL_CUSTOMER_DRIVER"];
+const RUNNING_TRIP_STATUSES = ["IN_PROGRESS", "InProgress"];
+const isManagedDriver = (role) => MANAGED_DRIVER_ROLES.includes(role);
+
+// Trip.driverId may hold the driver's User id or the driver-model id.
+const managedDriverIds = async (userId) => {
+    const user = await User.findById(userId).select("driverId");
+    return [userId, user?.driverId?.toString()].filter(Boolean);
+};
+
+const findOwnedManagedTrip = async (tripId, userId) => {
+    if (!tripId || !/^[a-f\d]{24}$/i.test(String(tripId))) return { trip: null };
+    const trip = await Trip.findById(tripId);
+    if (!trip) return { trip: null };
+    const ids = await managedDriverIds(userId);
+    const owned = trip.driverId && ids.includes(trip.driverId.toString());
+    return { trip, owned };
+};
+
+const passengerUserIds = async (trip) => {
+    const userIds = new Set();
+    const employeeDocIds = [];
+    for (const p of trip.passengers || []) {
+        if (p.passengerId) userIds.add(p.passengerId.toString());
+        if (p.employeeId) employeeDocIds.push(p.employeeId);
+    }
+    if (employeeDocIds.length) {
+        const employees = await CorporateEmployee.find({ _id: { $in: employeeDocIds } }).select("userId");
+        employees.forEach((e) => e.userId && userIds.add(e.userId.toString()));
+    }
+    return Array.from(userIds);
+};
+
+const toNumber = (v) => (v === null || v === undefined || v === "" ? NaN : Number(v));
 
 // Get active trip for driver
 export const getActiveTrip = async (req, res) => {
     try {
         const driverId = req.userId;
-        const userId = req.userId;
+
+        if (isManagedDriver(req.userRole)) {
+            const ids = await managedDriverIds(driverId);
+            const managedTrip = await Trip.findOne({
+                driverId: { $in: ids },
+                status: { $in: RUNNING_TRIP_STATUSES },
+            })
+                .sort({ actualStartTime: -1, updatedAt: -1 })
+                .populate("vehicleId", "vehicleNumber registrationNumber make model vehicleType")
+                .populate("routeId", "routeName name fromLocation toLocation");
+            return res.json({ success: true, trip: managedTrip || null });
+        }
 
         // Find active trip for this driver
         const trip = await B2CPartnerTrip.findOne({
@@ -50,8 +101,57 @@ export const getActiveTrip = async (req, res) => {
 // Update driver location
 export const updateLocation = async (req, res) => {
     try {
-        const { tripId, latitude, longitude, address, speed, timestamp } = req.body;
-        const driverId = req.userId;
+        const { tripId, latitude, longitude, address, speed } = req.body;
+
+        if (isManagedDriver(req.userRole)) {
+            const lat = toNumber(latitude);
+            const lng = toNumber(longitude);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+                return res.status(400).json({ success: false, message: "Valid latitude and longitude are required" });
+            }
+            const { trip, owned } = await findOwnedManagedTrip(tripId, req.userId);
+            if (!trip) return res.status(404).json({ success: false, message: "Trip not found", tripActive: false });
+            if (!owned) return res.status(403).json({ success: false, message: "Unauthorized access" });
+
+            // Trip finished elsewhere (e.g. from web) — tell the app to stop sharing.
+            if (!RUNNING_TRIP_STATUSES.includes(trip.status)) {
+                if (trip.tracking?.isSharingLocation) {
+                    trip.tracking = { ...(trip.tracking.toObject?.() || trip.tracking), isSharingLocation: false };
+                    await trip.save();
+                }
+                return res.json({ success: true, tripActive: false, data: { tripId: trip._id, status: trip.status, tripActive: false } });
+            }
+
+            const now = new Date();
+            const speedValue = Number.isFinite(toNumber(speed)) ? toNumber(speed) : null;
+            const location = { lat, lng, lastUpdated: now };
+            trip.currentLocation = location;
+            trip.driverLocation = location;
+            trip.locationHistory = [
+                ...(trip.locationHistory || []),
+                { lat, lng, speed: speedValue, timestamp: now },
+            ].slice(-50);
+            trip.tracking = {
+                ...(trip.tracking?.toObject?.() || trip.tracking || {}),
+                isSharingLocation: true,
+                startedAt: trip.tracking?.startedAt || now,
+                lastPingAt: now,
+            };
+            await trip.save();
+
+            const employeeUserIds = await passengerUserIds(trip);
+            broadcastManagedTripLocation(
+                { tripId: trip._id, location: { lat, lng }, status: trip.status, speed: speedValue },
+                { employeeUserIds, corporateOwnerId: trip.corporateId, b2bPartnerId: trip.b2bPartnerId },
+            );
+
+            return res.json({
+                success: true,
+                message: "Location updated successfully",
+                tripActive: true,
+                data: { tripId: trip._id, location, tripActive: true },
+            });
+        }
 
         // Update trip location
         const result = await updateTripLocation(
@@ -128,7 +228,37 @@ export const reportEmergency = async (req, res) => {
     try {
         const { tripId } = req.params;
         const { emergencyType, message, location } = req.body;
-        const driverId = req.userId;
+
+        if (isManagedDriver(req.userRole)) {
+            const { trip, owned } = await findOwnedManagedTrip(tripId, req.userId);
+            if (!trip) return res.status(404).json({ success: false, message: "Trip not found" });
+            if (!owned) return res.status(403).json({ success: false, message: "Unauthorized access" });
+
+            const type = String(emergencyType || "OTHER").slice(0, 40);
+            const text = String(message || "Driver reported an emergency").slice(0, 500);
+            const lat = toNumber(location?.latitude ?? location?.lat);
+            const lng = toNumber(location?.longitude ?? location?.lng);
+            const coords = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+            if (coords) {
+                trip.currentLocation = { ...coords, lastUpdated: new Date() };
+                await trip.save();
+            }
+
+            const title = `Emergency on trip ${trip.fromLocation} → ${trip.toLocation}`;
+            const body = `${type}: ${text}${coords ? ` (at ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})` : ""}`;
+            const data = { tripId: trip._id, emergencyType: type, location: coords, driverUserId: req.userId };
+
+            const recipients = new Set((await passengerUserIds(trip)));
+            if (trip.corporateId) recipients.add(trip.corporateId.toString());
+            await Promise.all(
+                Array.from(recipients).map((userId) =>
+                    createNotification({ userId, type: "TRIP_EMERGENCY", title, message: body, data, allowDuplicate: true }),
+                ),
+            );
+            await sendAdminNotification(title, body, "TRIP_EMERGENCY", data);
+
+            return res.json({ success: true, message: "Emergency reported successfully", data });
+        }
 
         const result = await reportEmergencyService(
             tripId,
@@ -157,7 +287,29 @@ export const delayTrip = async (req, res) => {
     try {
         const { tripId } = req.params;
         const { delayMinutes, reason } = req.body;
-        const driverId = req.userId;
+
+        if (isManagedDriver(req.userRole)) {
+            const minutes = Math.round(toNumber(delayMinutes));
+            if (!Number.isFinite(minutes) || minutes < 1 || minutes > 600) {
+                return res.status(400).json({ success: false, message: "delayMinutes must be between 1 and 600" });
+            }
+            const { trip, owned } = await findOwnedManagedTrip(tripId, req.userId);
+            if (!trip) return res.status(404).json({ success: false, message: "Trip not found" });
+            if (!owned) return res.status(403).json({ success: false, message: "Unauthorized access" });
+
+            const why = String(reason || "Traffic").slice(0, 300);
+            const title = "Your ride is delayed";
+            const body = `Trip ${trip.fromLocation} → ${trip.toLocation} is delayed by ${minutes} min. Reason: ${why}`;
+            const data = { tripId: trip._id, delayMinutes: minutes, reason: why };
+            const recipients = new Set(await passengerUserIds(trip));
+            if (trip.corporateId) recipients.add(trip.corporateId.toString());
+            await Promise.all(
+                Array.from(recipients).map((userId) =>
+                    createNotification({ userId, type: "TRIP_DELAY", title, message: body, data }),
+                ),
+            );
+            return res.json({ success: true, message: "Trip delay reported successfully", data });
+        }
 
         const result = await reportTripDelay(
             tripId,

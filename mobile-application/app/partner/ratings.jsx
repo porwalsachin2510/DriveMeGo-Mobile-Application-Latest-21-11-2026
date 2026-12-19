@@ -24,9 +24,11 @@ export default function PartnerRatings() {
   const ratings = d.ratings || d.history || [];
   const avg = Number(d.averageRating ?? d.average ?? 0);
   const total = Number(d.totalRatings ?? d.count ?? ratings.length);
+  const fbQ = useQuery({ queryKey: ["partner", "passenger-feedback"], queryFn: () => ratingsService.passengerFeedback({ limit: 30 }) });
+  const feedback = fbQ.data?.data?.items || [];
 
   return (
-    <Screen header={<PartnerHeader back />} refreshing={q.isRefetching} onRefresh={q.refetch}>
+    <Screen header={<PartnerHeader back />} refreshing={q.isRefetching || fbQ.isRefetching} onRefresh={() => { q.refetch(); fbQ.refetch(); }}>
       <Text style={type.h1}>My Ratings</Text>
       <Text style={[type.small, { marginBottom: 14 }]}>Feedback from your passengers.</Text>
 
@@ -56,6 +58,28 @@ export default function PartnerRatings() {
                 </View>
                 {r.feedback || r.comment || r.review ? <Text style={type.body}>{r.feedback || r.comment || r.review}</Text> : null}
                 <Text style={[type.small, { fontSize: 12 }]}>{formatDate(r.date || r.createdAt || r.ratedAt)}</Text>
+              </Card>
+            ))
+          )}
+
+          <Text style={[type.h2, { marginVertical: 12 }]}>Passenger feedback</Text>
+          {fbQ.isLoading ? (
+            <Loading />
+          ) : feedback.length === 0 ? (
+            <EmptyState icon="chatbubble-ellipses-outline" title="No feedback yet" message="Feedback written by your passengers will appear here." />
+          ) : (
+            feedback.map((f) => (
+              <Card key={f._id} style={styles.item}>
+                <View style={styles.rowBetween}>
+                  <Text style={[type.h3, { flex: 1 }]} numberOfLines={1}>
+                    {f.subject}
+                  </Text>
+                  <Stars value={Number(f.rating || 0)} size={14} />
+                </View>
+                <Text style={type.body}>{f.message}</Text>
+                <Text style={[type.small, { fontSize: 12 }]}>
+                  {f.user?.fullName || "Passenger"} · {String(f.category || "GENERAL").toLowerCase()} · {formatDate(f.createdAt)}
+                </Text>
               </Card>
             ))
           )}

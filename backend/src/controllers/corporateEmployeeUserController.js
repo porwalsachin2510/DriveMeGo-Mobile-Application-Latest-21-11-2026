@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import User from "../models/User.js";
 import CorporateEmployee from "../models/CorporateEmployee.js";
 import Contract from "../models/Contract.js";
@@ -742,6 +743,16 @@ export const rateTrip = async (req, res) => {
             });
         }
 
+        if (!tripId || !mongoose.Types.ObjectId.isValid(String(tripId))) {
+            return res.status(400).json({ success: false, message: "Valid tripId is required" });
+        }
+
+        const validStar = (v) => v == null || v === 0 || (Number.isInteger(v) && v >= 1 && v <= 5);
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5 ||
+            ![driverRating, punctualityRating, cleanlinessRating, safetyRating].every(validStar)) {
+            return res.status(400).json({ success: false, message: "Ratings must be whole numbers from 1 to 5" });
+        }
+
         // Find the trip and update feedback in employee record
         const trip = await Trip.findById(tripId);
 
@@ -750,6 +761,15 @@ export const rateTrip = async (req, res) => {
                 success: false,
                 message: "Trip not found"
             });
+        }
+
+        // Only passengers of this trip may rate it (this also updates the driver's rating)
+        const isOnTrip = (trip.passengers || []).some((p) => isMyPassenger(p, userId, employee));
+        if (!isOnTrip) {
+            return res.status(403).json({ success: false, message: "You can only rate trips you travelled on" });
+        }
+        if (trip.status !== 'COMPLETED') {
+            return res.status(400).json({ success: false, message: "Only completed trips can be rated" });
         }
 
         // Check if this trip has already been rated by this employee

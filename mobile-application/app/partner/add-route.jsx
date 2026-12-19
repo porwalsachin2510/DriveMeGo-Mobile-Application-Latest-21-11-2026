@@ -8,7 +8,7 @@ import { Screen } from "../../src/components/Screen";
 import { PartnerHeader, SegTabs } from "../../src/components/partner";
 import { Button, Card, Field, Loading } from "../../src/components/ui";
 import { DateField } from "../../src/components/DateField";
-import { TripCard, emptyTrip, serializeTrips } from "../../src/components/TripEditor";
+import { TripCard, driverOption, emptyTrip, serializeTrips, vehicleOption } from "../../src/components/TripEditor";
 import { partnerService, scheduleService } from "../../src/services/partner";
 import { formatMoney, toISODate, WEEK_DAYS } from "../../src/utils/format";
 import { colors, radius, type } from "../../src/theme";
@@ -68,11 +68,11 @@ export default function AddRoute() {
   const drivers = useQuery({ queryKey: ["partner", "drivers"], queryFn: partnerService.drivers });
 
   const vehicleOptions = useMemo(
-    () => (fleet.data?.fleet?.vehicles || []).map((v) => ({ value: v._id, label: `${v.model} (${v.licensePlate})`, sub: `${v.seatingCapacity} seats` })),
+    () => (fleet.data?.fleet?.vehicles || []).filter((v) => !v.status || v.status === "Active").map(vehicleOption),
     [fleet.data],
   );
   const driverOptions = useMemo(
-    () => (drivers.data?.drivers || []).map((d) => ({ value: d._id, label: d.fullName || d.name, sub: d.isSelf ? "You" : d.phoneNumber || d.phone })),
+    () => (drivers.data?.drivers || []).map(driverOption),
     [drivers.data],
   );
   const routeCount = (routes.data?.routes || []).length;
@@ -253,7 +253,7 @@ export default function AddRoute() {
         <>
           {trips.map((t, i) => (
             <View key={i} style={{ marginBottom: 14 }}>
-              <TripCard index={i} trip={t} onChange={(v) => updateTrip(i, v)} showSchedule={false} showAssignment drivers={driverOptions} vehicles={vehicleOptions} />
+              <TripCard index={i} trip={t} onChange={(v) => updateTrip(i, v)} showSchedule={false} showAssignment allTrips={trips} drivers={driverOptions} vehicles={vehicleOptions} />
             </View>
           ))}
           <Card style={{ padding: 14, marginBottom: 12 }}>

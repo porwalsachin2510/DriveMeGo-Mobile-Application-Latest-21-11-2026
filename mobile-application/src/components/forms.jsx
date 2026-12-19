@@ -76,15 +76,18 @@ export function SelectField({ label, value, options, onChange, placeholder = "Se
             const active = String(item.value) === String(value);
             return (
               <Pressable
+                disabled={item.disabled && !active}
+                accessibilityState={{ disabled: !!item.disabled, selected: active }}
                 onPress={() => {
                   onChange(item.value);
                   setOpen(false);
                 }}
-                style={[styles.option, active && { backgroundColor: colors.tealSoft }]}
+                style={[styles.option, active && { backgroundColor: colors.tealSoft }, item.disabled && !active && { opacity: 0.5 }]}
               >
+                {item.dot ? <View style={[styles.dot, { backgroundColor: item.dot }]} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.optionText, active && { color: colors.tealDark }]}>{item.label}</Text>
-                  {item.sub ? <Text style={type.small}>{item.sub}</Text> : null}
+                  {item.sub ? <Text style={[type.small, item.subColor && { color: item.subColor, fontWeight: "700" }]}>{item.sub}</Text> : null}
                 </View>
                 {active ? <Ionicons name="checkmark-circle" size={20} color={colors.teal} /> : null}
               </Pressable>
@@ -222,6 +225,7 @@ const styles = StyleSheet.create({
   grabber: { alignSelf: "center", width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border, marginBottom: 10 },
   sheetHead: { flexDirection: "row", alignItems: "center", marginBottom: 12 },
   option: { flexDirection: "row", alignItems: "center", paddingVertical: 12, paddingHorizontal: 12, borderRadius: radius.md },
+  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
   optionText: { fontSize: 14, fontWeight: "700", color: colors.navy },
   toggleRow: {
     flexDirection: "row",

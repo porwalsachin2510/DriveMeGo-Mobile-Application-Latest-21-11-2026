@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import B2CPartnerRoute from "../models/B2CPartnerRoute.js";
 import B2CPartnerSchedule from "../models/B2CPartnerSchedule.js";
 import B2CPartnerVehicle from "../models/B2CPartnerVehicle.js";
@@ -72,14 +73,23 @@ export const computeRouteSeatAvailability = async (routeOrId) => {
     // Batch-load every vehicle referenced by a trip / schedule / route so each
     // leg can use the seating capacity of ITS OWN assigned vehicle (different
     // trips on the same route may run different vehicles).
+    // Callers may pass a route whose refs are populated documents; calling
+    // .toString() on a populated doc yields the whole document, which breaks
+    // the ObjectId $in cast. Always reduce a ref to its id string.
+    const refId = (ref) => {
+        if (!ref) return null;
+        const id = ref._id ?? ref;
+        const str = id?.toString?.();
+        return str && mongoose.Types.ObjectId.isValid(str) ? str : null;
+    };
+
     const vehicleIds = new Set();
+    const addVehicle = (ref) => { const id = refId(ref); if (id) vehicleIds.add(id); };
     for (const sch of schedules) {
-        if (sch.assignedVehicle) vehicleIds.add(sch.assignedVehicle.toString());
-        for (const tt of sch.tripTimes || []) {
-            if (tt.assignedVehicle) vehicleIds.add(tt.assignedVehicle.toString());
-        }
+        addVehicle(sch.assignedVehicle);
+        for (const tt of sch.tripTimes || []) addVehicle(tt.assignedVehicle);
     }
-    if (route.assignedVehicle) vehicleIds.add(route.assignedVehicle.toString());
+    addVehicle(route.assignedVehicle);
 
     const vehicles = vehicleIds.size > 0
         ? await B2CPartnerVehicle.find({ _id: { $in: Array.from(vehicleIds) } }).select("seatingCapacity")
@@ -87,14 +97,12 @@ export const computeRouteSeatAvailability = async (routeOrId) => {
     const capMap = {};
     vehicles.forEach((v) => { capMap[v._id.toString()] = v.seatingCapacity; });
 
-    const routeDefaultCap =
-        (route.assignedVehicle && capMap[route.assignedVehicle.toString()]) ||
-        route.totalSeats || 0;
+    const capOf = (ref) => { const id = refId(ref); return id ? capMap[id] : undefined; };
+
+    const routeDefaultCap = capOf(route.assignedVehicle) || route.totalSeats || 0;
 
     const capForTripTime = (sch, tt) =>
-        (tt.assignedVehicle && capMap[tt.assignedVehicle.toString()]) ||
-        (sch.assignedVehicle && capMap[sch.assignedVehicle.toString()]) ||
-        routeDefaultCap;
+        capOf(tt.assignedVehicle) || capOf(sch.assignedVehicle) || routeDefaultCap;
 
     const legs = buildLegs(schedules, capForTripTime);
 

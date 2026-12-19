@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -71,27 +71,39 @@ export function PageTitle({ title, subtitle, icon, onBack }) {
   );
 }
 
-export function SegmentTabs({ items, value, onChange }) {
-  return (
-    <View style={styles.segWrap}>
-      {items.map((it) => {
-        const active = it.key === value;
-        return (
-          <Pressable key={it.key} onPress={() => onChange(it.key)} style={styles.segItem}>
-            {active ? <LinearGradient colors={gradients.primary} style={[StyleSheet.absoluteFill, { borderRadius: radius.md }]} /> : null}
-            <Text style={[styles.segText, active && { color: "#fff" }]} numberOfLines={1}>
-              {it.label}
-            </Text>
-            {it.count !== undefined ? (
-              <View style={[styles.segCount, active && { backgroundColor: "#fff" }]}>
-                <Text style={[styles.segCountText, active && { color: colors.tealDark }]}>{it.count}</Text>
-              </View>
-            ) : null}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+export function SegmentTabs({ items, value, onChange, scrollable = false }) {
+  const tabs = items.map((it) => {
+    const active = it.key === value;
+    return (
+      <Pressable
+        key={it.key}
+        onPress={() => onChange(it.key)}
+        style={[styles.segItem, scrollable && styles.segItemScroll]}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+      >
+        {active ? <LinearGradient colors={gradients.primary} style={[StyleSheet.absoluteFill, { borderRadius: radius.md }]} /> : null}
+        <Text style={[styles.segText, active && { color: "#fff" }]} numberOfLines={1}>
+          {it.label}
+        </Text>
+        {it.count !== undefined ? (
+          <View style={[styles.segCount, active && { backgroundColor: "#fff" }]}>
+            <Text style={[styles.segCountText, active && { color: colors.tealDark }]}>{it.count}</Text>
+          </View>
+        ) : null}
+      </Pressable>
+    );
+  });
+
+  if (scrollable) {
+    return (
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.segWrapScroll} contentContainerStyle={styles.segScrollContent}>
+        {tabs}
+      </ScrollView>
+    );
+  }
+
+  return <View style={styles.segWrap}>{tabs}</View>;
 }
 
 export function StatTile({ icon, value, label, tone = "teal" }) {
@@ -237,6 +249,16 @@ const styles = StyleSheet.create({
     ...shadow,
   },
   segItem: { flex: 1, paddingVertical: 11, paddingHorizontal: 4, borderRadius: radius.md, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  segItemScroll: { flex: 0, paddingHorizontal: 14 },
+  segWrapScroll: {
+    flexGrow: 0,
+    backgroundColor: "#fff",
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadow,
+  },
+  segScrollContent: { padding: 4, gap: 4 },
   segText: { fontSize: 13, fontWeight: "700", color: colors.muted },
   segCount: { minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.tealSoft, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 },
   segCountText: { fontSize: 11, fontWeight: "800", color: colors.tealDark },

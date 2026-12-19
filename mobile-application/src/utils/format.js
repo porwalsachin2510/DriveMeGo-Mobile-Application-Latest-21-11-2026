@@ -1,7 +1,15 @@
 const pad = (n) => String(n).padStart(2, "0");
 
+// Accepts numbers or backend preformatted strings like "120.50 AED" / "+12.000 KWD".
+export const parseAmount = (value) => {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (value == null) return 0;
+  const n = parseFloat(String(value).replace(/,/g, "").replace(/[^0-9.+-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
 export const formatMoney = (amount, currency = "AED") => {
-  const n = Number(amount);
+  const n = parseAmount(amount);
   const safe = Number.isFinite(n) ? n : 0;
   const decimals = currency === "KWD" ? 3 : 2;
   return `${safe.toFixed(decimals)} ${currency}`;

@@ -37,6 +37,7 @@ export const driverEmergencyService = {
 
 export const employeeService = {
   dashboard: () => api.get("/corporate-employee-users/dashboard").then(unwrap),
+  assignedRoute: () => api.get("/corporate-employee-users/route").then(unwrap),
   history: (params) => api.get("/travel-history/my-history", { params }).then(unwrap),
   activeTrip: (coords) => api.get("/trips/my-active-trip", { params: coords || {} }).then(unwrap),
   cancelTrip: (tripId, reason) =>

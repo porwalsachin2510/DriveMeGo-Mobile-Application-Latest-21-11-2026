@@ -6,7 +6,7 @@ import { Screen } from "../../src/components/Screen";
 import { FilterRow, PartnerHeader } from "../../src/components/partner";
 import { Badge, Card, EmptyState, Loading } from "../../src/components/ui";
 import { partnerService } from "../../src/services/partner";
-import { formatDate, formatMoney } from "../../src/utils/format";
+import { formatDate, formatMoney, parseAmount } from "../../src/utils/format";
 import { colors, radius, type } from "../../src/theme";
 
 const PERIODS = [
@@ -62,9 +62,9 @@ export default function PartnerEarnings() {
                   <Badge label={t.status || "Paid"} tone={String(t.status).toLowerCase() === "paid" ? "success" : "warning"} />
                 </View>
                 <Line label="Trips" value={`${t.trips ?? 1} trip${(t.trips ?? 1) === 1 ? "" : "s"}`} />
-                <Line label="Total payment" value={money(t.totalPayment ?? t.gross)} />
-                <Line label="Admin commission" value={`-${money(t.adminCommission ?? t.commission)}`} danger />
-                <Line label="Net earnings" value={money(t.netEarnings ?? t.net)} success />
+                <Line label="Total payment" value={money(t.grossAmount ?? t.totalPayment)} />
+                <Line label="Admin commission" value={`-${money(t.commissionAmount ?? t.adminCommission)}`} danger />
+                <Line label="Net earnings" value={money(t.netAmount ?? t.amount)} success />
               </Card>
             ))
           )}
@@ -84,7 +84,8 @@ function Line({ label, value, danger, success }) {
 }
 
 function MiniCard({ title, net, gross, comm, change, money }) {
-  const up = Number(change) >= 0;
+  const pct = parseAmount(change);
+  const up = pct >= 0;
   return (
     <Card style={styles.mini}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
@@ -94,7 +95,7 @@ function MiniCard({ title, net, gross, comm, change, money }) {
       <Text style={styles.miniValue}>{money(net)}</Text>
       {change != null ? (
         <Text style={{ fontSize: 11, fontWeight: "700", color: up ? colors.success : colors.danger }}>
-          {up ? "\u2191" : "\u2193"} {Math.abs(Number(change)).toFixed(0)}%
+          {up ? "\u2191" : "\u2193"} {Math.abs(pct).toFixed(0)}% vs last week
         </Text>
       ) : null}
       <View style={[styles.sep, { marginVertical: 8 }]} />

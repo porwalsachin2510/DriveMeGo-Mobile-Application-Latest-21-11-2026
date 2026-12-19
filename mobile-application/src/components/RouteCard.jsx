@@ -84,7 +84,7 @@ export function RouteCard({ route, onBook }) {
         </View>
         <View style={styles.startBox}>
           <Text style={styles.metaLabel}>Start Date</Text>
-          <Text style={styles.startDate}>{formatDateNumeric(route.startDate)}</Text>
+          <Text style={styles.startDate}>{route.routeStartDate || route.startDate ? formatDateNumeric(route.routeStartDate || route.startDate) : "-"}</Text>
         </View>
       </View>
 

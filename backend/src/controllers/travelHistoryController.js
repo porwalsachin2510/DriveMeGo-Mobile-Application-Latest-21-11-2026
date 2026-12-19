@@ -119,8 +119,14 @@ export const getPassengerTravelHistory = async (req, res) => {
                 trip.startTime ||
                 null;
 
+            const dropoffStop = (trip.stopPoints || []).find(
+                (s) => sameStop(s.location, passengerEntry?.dropoffPoint) || sameStop(s.location, legDropoff)
+            );
+            const dropoffTime = dropoffStop?.scheduledTime || trip.endTime || null;
+
             return {
                 pickupTime,
+                dropoffTime,
                 direction: trip.direction || "outbound",
                 _id: trip._id,
                 tripId: trip._id,

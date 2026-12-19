@@ -10,6 +10,7 @@ import { Contest, ContestEntry } from "../models/Contest.js"
 import Referral from "../models/Referral.js"
 import TripProtection from "../models/TripProtection.js"
 import B2CPassengerBooking from "../models/B2CPassengerBooking.js"
+import B2CMonthlyPass from "../models/B2CMonthlyPass.js"
 import { COUNTRY_CONFIG, COUNTRY_LOCATIONS } from "../Config/localizationConfig.js"
 import { creditWallet, debitWallet, resolveUserWalletRole } from "../Services/walletService.js"
 import { createNotification } from "../Services/notificationService.js"
@@ -196,6 +197,40 @@ export const myFeedback = async (req, res) => {
         res.json({ success: true, data: { items, total, page, limit } })
     } catch (error) {
         serverError(res, "myFeedback", error)
+    }
+}
+
+// B2C partners only see feedback from commuters who actually booked with them.
+export const partnerFeedback = async (req, res) => {
+    try {
+        if (req.userRole !== "B2C_PARTNER") return fail(res, 403, "Only B2C partners can view passenger feedback")
+        const { page, limit, skip } = pageParams(req.query)
+        const partnerId = new mongoose.Types.ObjectId(String(req.userId))
+        const [bookingPassengers, passPassengers] = await Promise.all([
+            B2CPassengerBooking.distinct("passengerId", { $or: [{ b2cPartnerId: partnerId }, { partnerId }] }),
+            B2CMonthlyPass.distinct("passengerId", { partnerId }),
+        ])
+        const passengers = [...bookingPassengers, ...passPassengers].filter(Boolean)
+        if (!passengers.length) return res.json({ success: true, data: { items: [], total: 0, page, limit, averageRating: 0 } })
+
+        const filter = { user: { $in: passengers }, category: { $ne: "APP" } }
+        const [items, total, agg] = await Promise.all([
+            Feedback.find(filter)
+                .select("user category rating subject message status createdAt")
+                .populate("user", "fullName profileImage")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            Feedback.countDocuments(filter),
+            Feedback.aggregate([{ $match: filter }, { $group: { _id: null, avg: { $avg: "$rating" } } }]),
+        ])
+        res.json({
+            success: true,
+            data: { items, total, page, limit, averageRating: Number((agg[0]?.avg || 0).toFixed(1)) },
+        })
+    } catch (error) {
+        serverError(res, "partnerFeedback", error)
     }
 }
 
