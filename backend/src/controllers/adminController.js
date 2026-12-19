@@ -6992,6 +6992,7 @@ export const getCommuterRoutes = async (req, res) => {
         // country can be resolved from its owning partner's identity.
         const allActiveRoutes = await B2CPartnerRoute.find({ status: 'Active' })
             .populate('b2cPartnerId', 'fullName companyName email country countryCode role')
+            .populate('assignedDriver', 'name')
             .sort({ createdAt: -1 });
 
         // Keep only routes whose owning-partner country matches the commuter's
@@ -7207,6 +7208,8 @@ export const getCommuterRoutes = async (req, res) => {
                 isSaved,
                 isBooked,
                 partnerName: route.b2cPartnerId?.companyName || route.b2cPartnerId?.fullName || 'Unknown',
+                partnerOwnerName: route.b2cPartnerId?.fullName || route.b2cPartnerId?.companyName || null,
+                driverName: route.assignedDriver?.name || null,
                 departureTime,
                 arrivalTime,
                 totalSeats: cardTotalSeats,

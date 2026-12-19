@@ -174,7 +174,7 @@ function FindRouteCard({ route, onBook, onSave, saving }) {
             {route.name}
           </Text>
           <Text style={[type.small, { fontSize: 12 }]} numberOfLines={1}>
-            {route.partnerName}
+            {route.driverName || route.partnerName}
           </Text>
           <View style={{ marginTop: 6 }}>
             <Text style={styles.priceLabel}>ONE WAY</Text>
@@ -200,11 +200,20 @@ function FindRouteCard({ route, onBook, onSave, saving }) {
         <Cell icon="location" label="From" value={route.startPoint} />
         <Cell icon="location" label="To" value={route.endPoint} />
         <Cell icon="calendar-outline" label="Start Date" value={route.routeStartDate || route.startDate ? formatDateNumeric(route.routeStartDate || route.startDate) : "-"} />
+        <Cell icon="time-outline" label="Duration" value={route.estimatedTime && route.estimatedTime !== "Not available" ? route.estimatedTime : "-"} />
+        <View style={[styles.cell, { width: "66.66%" }]}>
+          <Ionicons name="person" size={16} color={colors.teal} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.cellLabel}>PARTNER</Text>
+            <Text style={styles.cellValue} numberOfLines={2}>
+              {route.partnerOwnerName || route.partnerName || "-"}
+            </Text>
+          </View>
+        </View>
       </View>
 
       {open ? (
         <View style={[styles.details, { marginTop: 8 }]}>
-          <Cell icon="time-outline" label="Duration" value={route.estimatedTime || "-"} />
           <Cell icon="navigate-outline" label="Departure" value={route.departureTime || "-"} />
           <Cell icon="flag-outline" label="Arrival" value={route.arrivalTime || "-"} />
           {route.operatingDays?.length ? (
@@ -223,7 +232,7 @@ function FindRouteCard({ route, onBook, onSave, saving }) {
         <View style={styles.seats}>
           <Ionicons name="people-outline" size={16} color={colors.muted} />
           <Text style={type.small}>
-            Seats: <Text style={{ fontWeight: "800", color: colors.navy }}>{`${route.availableSeats ?? 0}/${route.totalSeats ?? 0}`}</Text>
+            Available Seats: <Text style={{ fontWeight: "800", color: colors.navy }}>{`${route.availableSeats ?? 0}/${route.totalSeats ?? 0}`}</Text>
           </Text>
         </View>
         <Pressable onPress={onSave} disabled={saving} style={[styles.saveBtn, route.isSaved && styles.saveBtnActive]} accessibilityRole="button" accessibilityLabel={route.isSaved ? "Unsave route" : "Save route"}>

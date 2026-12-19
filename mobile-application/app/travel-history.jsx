@@ -89,7 +89,7 @@ function TripCard({ trip, onPress }) {
       <View style={styles.infoRow}>
         <Info icon="time-outline" label="Pickup" value={time} />
         <View style={styles.sep} />
-        <Info icon="person-outline" label="Driver" value={trip.driverName || "N/A"} />
+        <Info icon="location-outline" label="Dropoff" value={trip.dropoffTime || "--"} />
         <View style={styles.sep} />
         <Info icon="wallet-outline" label="Trip Fare" value={formatMoney(trip.paymentAmount || 0, trip.currency || "AED")} />
       </View>
